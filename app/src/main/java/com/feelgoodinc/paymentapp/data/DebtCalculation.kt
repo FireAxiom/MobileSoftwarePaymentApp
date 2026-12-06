@@ -1,5 +1,5 @@
 
-package com.example.myapplication.data
+package com.feelgoodinc.paymentapp.data
 
 /**
  * Who owes whom in one group. Pure functions, no state – AppViewModel passes in the group's

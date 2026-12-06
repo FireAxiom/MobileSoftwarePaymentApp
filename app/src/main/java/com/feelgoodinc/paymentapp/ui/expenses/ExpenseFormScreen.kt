@@ -15,7 +15,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.feelgoodinc.paymentapp.data.AppViewModel
 import com.feelgoodinc.paymentapp.data.ME
 import com.feelgoodinc.paymentapp.data.money
-import com.feelgoodinc.paymentapp.ui.components.perPersonText
+import com.feelgoodinc.paymentapp.data.perPersonText
 import com.feelgoodinc.paymentapp.ui.components.AppScreen
 import com.feelgoodinc.paymentapp.ui.components.AppTextField
 import com.feelgoodinc.paymentapp.ui.components.ClickableRow
