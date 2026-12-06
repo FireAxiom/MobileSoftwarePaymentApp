@@ -1,6 +1,7 @@
 package com.feelgoodinc.paymentapp.ui.groups
 
 import android.annotation.SuppressLint
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
@@ -15,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.tooling.preview.Preview
 import com.feelgoodinc.paymentapp.data.AppViewModel
 import com.feelgoodinc.paymentapp.data.ME
@@ -52,7 +54,7 @@ fun EditGroupScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     val iAmAdmin = group.adminId == ME
     val myNet = vm.myNet(groupId)
-    val hasBalance = abs(myNet) >= 0.005
+    val hasBalance = myNet != 0L
 
     AppScreen(
         title = "Edit group",
@@ -77,8 +79,13 @@ fun EditGroupScreen(
                 trailingContent = {
                     when {
                         id == group.adminId -> Text("Admin")
-                        iAmAdmin -> IconButton(onClick = { vm.removeMember(groupId, id) }, enabled = vm.isOnline) {
-                            Icon(Icons.Default.Delete, contentDescription = "Remove ${user.name}")
+                        iAmAdmin -> Row (
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Member")
+                            IconButton(onClick = { vm.removeMember(groupId, id) }, enabled = vm.isOnline) {
+                                Icon(Icons.Default.Delete, contentDescription = "Remove ${user.name}")
+                            }
                         }
                         else -> Text("Member")
                     }
@@ -92,7 +99,7 @@ fun EditGroupScreen(
         }
 
         if (iAmAdmin) {
-            DangerButton("Delete group", enabled = vm.isOnline) { confirmDelete = true }
+            SecondaryButton("Delete group", enabled = vm.isOnline) { confirmDelete = true }
         } else {
             SecondaryButton("Leave group", enabled = !hasBalance) {
                 vm.leaveGroup(groupId)

@@ -22,6 +22,7 @@ import com.feelgoodinc.paymentapp.ui.components.AppTextField
 import com.feelgoodinc.paymentapp.ui.components.ClickableRow
 import com.feelgoodinc.paymentapp.ui.components.MissingScreen
 import com.feelgoodinc.paymentapp.ui.components.PrimaryButton
+import com.feelgoodinc.paymentapp.ui.components.SecondaryButton
 import com.feelgoodinc.paymentapp.ui.components.SectionTitle
 import com.feelgoodinc.paymentapp.ui.components.offlineState
 import kotlinx.coroutines.launch
@@ -79,7 +80,7 @@ fun InvitePeopleScreen(
                 },
             )
         }
-        PrimaryButton("Done — back to group", onClick = onDone)
+        SecondaryButton("Done — back to group", onClick = onDone)
     }
 }
 

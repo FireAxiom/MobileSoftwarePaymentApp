@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -27,11 +29,15 @@ fun SectionTitle(text: String) {
 
 /** "Label ........ Value" on one line. */
 @Composable
-fun LabelValue(label: String, value: String, modifier: Modifier = Modifier) {
+fun LabelValue(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color = Color.Unspecified) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value)
+        Text(value, color = valueColor)
     }
+    HorizontalDivider(
+        thickness = 1.dp,
+        color = Color.LightGray
+    )
 }
 
 /**
@@ -62,9 +68,13 @@ fun ClickableRow(
         if (trailingContent != null) {
             trailingContent()
         } else if (trailing != null) {
-            Text(trailing, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(trailing, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+    HorizontalDivider(
+        thickness = 1.dp,
+        color = Color.LightGray
+    )
 }
 
 @Composable

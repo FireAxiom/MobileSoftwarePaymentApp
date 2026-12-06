@@ -19,6 +19,7 @@ import com.feelgoodinc.paymentapp.ui.components.LabelValue
 import com.feelgoodinc.paymentapp.ui.components.MissingScreen
 import com.feelgoodinc.paymentapp.ui.components.PrimaryButton
 import com.feelgoodinc.paymentapp.ui.components.SectionTitle
+import com.feelgoodinc.paymentapp.ui.theme.balanceColor
 
 /** 23 Payment recorded (after a partial payment). Done → 07 Individual group. */
 @Composable
@@ -28,7 +29,7 @@ fun PaymentRecordedScreen(vm: AppViewModel, paymentId: String, onDone: () -> Uni
         MissingScreen(onDone)
         return
     }
-    val stillToPay = vm.debts(payment.groupId).find { it.fromId == ME && it.toId == payment.toId }?.amount ?: 0.0
+    val stillToPay = vm.outstanding(payment.groupId, payment.toId)
 
     AppScreen(title = "Payment recorded", onBack = onDone) {
         Icon(Icons.Default.CheckCircle, contentDescription = null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
@@ -38,7 +39,7 @@ fun PaymentRecordedScreen(vm: AppViewModel, paymentId: String, onDone: () -> Uni
         SectionTitle("Your balance is updated")
         LabelValue("Previously owed", money(stillToPay + payment.amount))
         LabelValue("Payment recorded", "−${money(payment.amount)}")
-        LabelValue("Still to pay", money(stillToPay))
+        LabelValue("Still to pay", money(stillToPay), valueColor = balanceColor(-stillToPay))
         PrimaryButton("Done — back to group", onClick = onDone)
     }
 }

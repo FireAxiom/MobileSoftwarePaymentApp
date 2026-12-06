@@ -1,11 +1,12 @@
 package com.feelgoodinc.paymentapp.ui.expenses
 
 import android.annotation.SuppressLint
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -14,6 +15,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.feelgoodinc.paymentapp.data.AppViewModel
 import com.feelgoodinc.paymentapp.data.ME
 import com.feelgoodinc.paymentapp.data.money
+import com.feelgoodinc.paymentapp.ui.components.perPersonText
 import com.feelgoodinc.paymentapp.ui.components.AppScreen
 import com.feelgoodinc.paymentapp.ui.components.AppTextField
 import com.feelgoodinc.paymentapp.ui.components.ClickableRow
@@ -48,7 +50,7 @@ fun ExpenseFormScreen(
     val members = vm.membersOf(group)
 
     var description by rememberSaveable { mutableStateOf(existing?.description ?: "") }
-    var amount by rememberSaveable { mutableDoubleStateOf(existing?.amount ?: 0.0) }
+    var amount by rememberSaveable { mutableLongStateOf(existing?.amount ?: 0L) }
     var paidBy by rememberSaveable { mutableStateOf(existing?.paidById ?: ME) }
     var splitBetween by remember { mutableStateOf(existing?.splitBetween ?: group.memberIds) }
     var note by rememberSaveable { mutableStateOf(existing?.note ?: "") }
@@ -69,19 +71,28 @@ fun ExpenseFormScreen(
     ) {
         Text("${group.name.uppercase()} · ${vm.settings.currency}", style = MaterialTheme.typography.labelMedium)
         AppTextField(description, { description = it }, "Description")
-        ClickableRow("Amount", money(amount), trailing = "Edit") { overlay = Overlay.AMOUNT }
-        ClickableRow("Paid by", vm.displayName(paidBy), trailing = "Change") { overlay = Overlay.PAYER }
+        // 13/19 · rows follow the wireframe: value as title, explanation as subtitle, action on the right.
+        ClickableRow(money(amount), "Amount in ${vm.settings.currency}", trailing = "Edit ›") { overlay = Overlay.AMOUNT }
+        HorizontalDivider()
+        ClickableRow(
+            title = "Paid by ${if (paidBy == ME) "you" else vm.firstName(paidBy)}",
+            subtitle = "One person paid the full amount",
+            trailing = "Change ›",
+        ) { overlay = Overlay.PAYER }
+        HorizontalDivider()
         ClickableRow(
             title = "Split equally · ${splitBetween.size} people",
-            subtitle = splitBetween.joinToString { vm.firstName(it) } +
-                if (splitBetween.isNotEmpty()) " · ${money(amount / splitBetween.size)} each" else "",
-            trailing = "Change",
+            subtitle = splitSummary(splitBetween.map { vm.firstName(it) }) +
+                if (splitBetween.isNotEmpty()) " · ${perPersonText(amount, splitBetween.size)}" else "",
+            trailing = "Change ›",
         ) { overlay = Overlay.SPLIT }
+        HorizontalDivider()
         ClickableRow(
             title = "Receipt (optional)",
-            subtitle = if (hasReceipt) "Receipt attached" else "No receipt attached",
-            trailing = if (hasReceipt) "Change" else "Add",
+            subtitle = if (hasReceipt) "receipt.jpg · attached" else "No receipt attached",
+            trailing = if (hasReceipt) "View ›" else "Add ›",
         ) { overlay = Overlay.RECEIPT }
+        HorizontalDivider()
         AppTextField(note, { note = it }, "Note (optional)", singleLine = false)
 
         PrimaryButton(if (isEdit) "Save changes" else "Save expense", enabled = canSave) {
@@ -106,12 +117,23 @@ fun ExpenseFormScreen(
     // Overlays 14–17. Not a sequence – each one just updates one field and closes.
     when (overlay) {
         Overlay.AMOUNT -> AmountOverlay(amount, onDone = { amount = it; overlay = null }, onDismiss = { overlay = null })
-        Overlay.PAYER -> PayerOverlay(members, paidBy, vm::displayName, onDone = { paidBy = it; overlay = null }, onDismiss = { overlay = null })
-        Overlay.SPLIT -> SplitOverlay(members, splitBetween, amount, vm::displayName, onDone = { splitBetween = it; overlay = null }, onDismiss = { overlay = null })
+        Overlay.PAYER -> PayerOverlay(members, paidBy, amount, { vm.fullName(it) }, onDone = { paidBy = it; overlay = null }, onDismiss = { overlay = null })
+        Overlay.SPLIT -> SplitOverlay(members, splitBetween, amount, { vm.fullName(it) }, onDone = { splitBetween = it; overlay = null }, onDismiss = { overlay = null })
         Overlay.RECEIPT -> ReceiptOverlay(hasReceipt, onDone = { hasReceipt = it; overlay = null }, onDismiss = { overlay = null })
         null -> Unit
     }
 }
+
+/** "You, Maya and Leo" – the wireframe's natural-language list. */
+private fun splitSummary(names: List<String>): String = when (names.size) {
+    0 -> "Nobody selected"
+    1 -> names[0]
+    else -> names.dropLast(1).joinToString() + " and " + names.last()
+}
+
+/** "Alex Morgan (you)" for the current user, the full name for everyone else (15, 16, 18). */
+internal fun AppViewModel.fullName(id: String): String =
+    if (id == ME) "${user(ME).name} (you)" else user(id).name
 
 @SuppressLint("ViewModelConstructorInComposable")
 @Preview

@@ -16,6 +16,7 @@ import com.feelgoodinc.paymentapp.data.AppViewModel
 import com.feelgoodinc.paymentapp.data.ME
 import com.feelgoodinc.paymentapp.data.balanceText
 import com.feelgoodinc.paymentapp.data.money
+import com.feelgoodinc.paymentapp.data.perPersonText
 import com.feelgoodinc.paymentapp.ui.components.AppScreen
 import com.feelgoodinc.paymentapp.ui.components.ClickableRow
 import com.feelgoodinc.paymentapp.ui.components.MissingScreen
@@ -24,6 +25,7 @@ import com.feelgoodinc.paymentapp.ui.components.PrimaryButton
 import com.feelgoodinc.paymentapp.ui.components.SecondaryButton
 import com.feelgoodinc.paymentapp.ui.components.SectionTitle
 import com.feelgoodinc.paymentapp.ui.components.offlineState
+import com.feelgoodinc.paymentapp.ui.theme.balanceColor
 
 /** 07 Individual group – the shared group destination. */
 @Composable
@@ -49,6 +51,7 @@ fun GroupScreen(
         actionText = "Edit",
         onAction = onEdit,
         offline = vm.offlineState(message = "Showing previously synced group data."),
+        bottomContent = { PrimaryButton("+ Add expense", onClick = onAddExpense) },
     ) {
         Placeholder("Group cover", 100.dp)
         Text("${group.memberIds.size} members · ${group.memberIds.joinToString { vm.firstName(it) }}")
@@ -56,9 +59,14 @@ fun GroupScreen(
 
         OutlinedCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(balanceText(vm.myNet(groupId)), style = MaterialTheme.typography.titleMedium)
-                debts.filter { it.fromId == ME }.forEach { Text("You owe ${money(it.amount)} to ${vm.user(it.toId).name}") }
-                debts.filter { it.toId == ME }.forEach { Text("${vm.user(it.fromId).name} owes you ${money(it.amount)}") }
+                val myNet = vm.myNet(groupId)
+                Text(balanceText(myNet), style = MaterialTheme.typography.titleMedium, color = balanceColor(myNet))
+                debts.filter { it.fromId == ME }.forEach {
+                    Text("You owe ${money(it.amount)} to ${vm.user(it.toId).name}", color = balanceColor(-it.amount))
+                }
+                debts.filter { it.toId == ME }.forEach {
+                    Text("${vm.user(it.fromId).name} owes you ${money(it.amount)}", color = balanceColor(it.amount))
+                }
                 SecondaryButton("View balances / settle up", onClick = onOpenBalances)
             }
         }
@@ -70,7 +78,7 @@ fun GroupScreen(
             ClickableRow(
                 title = e.description,
                 subtitle = "${vm.firstName(e.paidById)} paid ${money(e.amount)} · ${e.date}",
-                trailing = "${money(e.amount / e.splitBetween.size)} each",
+                trailing = perPersonText(e.amount, e.splitBetween.size),
             ) { onOpenExpense(e.id) }
         }
         vm.paymentsIn(groupId).forEach { p ->
@@ -80,7 +88,6 @@ fun GroupScreen(
                 trailing = money(p.amount),
             )
         }
-        PrimaryButton("+ Add expense", onClick = onAddExpense)
     }
 }
 
