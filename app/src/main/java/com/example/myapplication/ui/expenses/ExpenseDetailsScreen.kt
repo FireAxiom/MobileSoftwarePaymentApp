@@ -29,6 +29,11 @@ import com.example.myapplication.ui.components.Placeholder
 import com.example.myapplication.ui.components.SecondaryButton
 import com.example.myapplication.ui.components.SectionTitle
 import com.example.myapplication.ui.components.offlineState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 
 /** 18 Expense details – view, Edit → 19, Back → wherever it was opened from (07 or 04). */
 @Composable
@@ -70,8 +75,8 @@ fun ExpenseDetailsScreen(
         // 18 · View receipt – an action on the row, not a separate screen. Unavailable offline.
         when {
             !expense.hasReceipt -> ClickableRow("Receipt", "No receipt attached")
-            !vm.isOnline -> ClickableRow("Receipt", "receipt.jpg · Unavailable offline", trailing = "Offline")
-            else -> ClickableRow("Receipt", "receipt.jpg", trailing = "View ›") { showReceipt = true }
+            !vm.isOnline -> ClickableRow("Receipt", "Photo attached · Unavailable offline", trailing = "Offline")
+            else -> ClickableRow("Receipt", "Photo attached", trailing = "View ›") { showReceipt = true }
         }
         HorizontalDivider()
         if (expense.hasReceipt && !vm.isOnline) {
@@ -88,7 +93,17 @@ fun ExpenseDetailsScreen(
         AlertDialog(
             onDismissRequest = { showReceipt = false },
             title = { Text("Receipt") },
-            text = { Placeholder("receipt.jpg", 200.dp) },
+            text = {
+                AsyncImage(
+                    model = expense.receiptUri,
+                    contentDescription = "Receipt for ${expense.description}",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 480.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                )
+            },
             confirmButton = { TextButton(onClick = { showReceipt = false }) { Text("Close") } },
         )
     }
