@@ -14,6 +14,8 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.UserProfileChangeRequest
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import kotlin.math.abs
 
 /**
@@ -73,6 +75,14 @@ class AppViewModel : ViewModel() {
     // ---------- Access (01–03, 25, 28) ----------
     // Lazy so that creating AppViewModel() in a Compose @Preview doesn't touch Firebase.
     private val auth: FirebaseAuth by lazy { FirebaseAuth.getInstance() }
+    private val db: FirebaseFirestore by lazy { FirebaseFirestore.getInstance() }
+
+    /**
+     * The Firebase Auth uid of the logged-in user, or null when logged out.
+     * Screens still use [ME] for "me"; this is the real id stored in Firestore (users/{uid}).
+     */
+    var currentUid by mutableStateOf<String?>(null)
+        private set
 
     /** True while a login / sign-up request is in flight (use it to show a spinner / disable buttons). */
     var isAuthLoading by mutableStateOf(false)
@@ -133,6 +143,7 @@ class AppViewModel : ViewModel() {
                     onResult(authErrorMessage(createTask.exception))
                     return@addOnCompleteListener
                 }
+                currentUid = firebaseUser.uid
                 // Account exists; now store the display name on the Firebase profile.
                 val profile = UserProfileChangeRequest.Builder().setDisplayName(name.trim()).build()
                 firebaseUser.updateProfile(profile).addOnCompleteListener {
@@ -146,12 +157,14 @@ class AppViewModel : ViewModel() {
 
     fun logOut() {
         auth.signOut()
+        currentUid = null
         currentUser = SampleData.me
         users[ME] = currentUser
     }
 
     /** Copies the Firebase user's details into the app's own [User] (keeping the local ME id). */
     private fun applyFirebaseUser(firebaseUser: FirebaseUser) {
+        currentUid = firebaseUser.uid
         val email = firebaseUser.email.orEmpty()
         val name = firebaseUser.displayName?.takeIf { it.isNotBlank() } ?: email.substringBefore("@")
         updateAccount(name, email)
@@ -168,7 +181,19 @@ class AppViewModel : ViewModel() {
 
     fun updateAccount(name: String, email: String) {
         setAccount(name, email)
+        saveProfile()
         sync("Account changes")
+    }
+
+    /**
+     * Writes the logged-in user's profile to Firestore at users/{uid}, so other group members can
+     * see their name. Merge keeps any other fields. Offline, Firestore queues the write itself.
+     */
+    private fun saveProfile() {
+        val uid = currentUid ?: return
+        db.collection("users").document(uid)
+            .set(mapOf("name" to currentUser.name, "email" to currentUser.email), SetOptions.merge())
+            .addOnFailureListener { feedback = "Couldn't save your profile. Please try again." }
     }
 
     private fun setAccount(name: String, email: String) {
