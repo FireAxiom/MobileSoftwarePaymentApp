@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.tooling.preview.Preview
 import com.feelgoodinc.paymentapp.data.AppViewModel
 import com.feelgoodinc.paymentapp.data.balanceText
+import com.feelgoodinc.paymentapp.data.netText
 import com.feelgoodinc.paymentapp.ui.components.AppScreen
 import com.feelgoodinc.paymentapp.ui.components.AppTextField
 import com.feelgoodinc.paymentapp.ui.components.ClickableRow
@@ -72,9 +73,15 @@ fun EditGroupScreen(
         SectionTitle("Members")
         group.memberIds.forEach { id ->
             val user = vm.user(id)
+            // Removing someone who still owes or is owed money would break the group's balances.
+            val canRemove = vm.canRemoveMember(groupId, id)
             ClickableRow(
                 title = if (id == vm.myId) "${user.name} (you)" else user.name,
-                subtitle = user.email,
+                subtitle = if (iAmAdmin && id != group.adminId && !canRemove) {
+                    "${netText(vm.netBalance(groupId, id))} · settle up before removing"
+                } else {
+                    user.email
+                },
                 trailingContent = {
                     when {
                         id == group.adminId -> Text("Admin")
@@ -82,7 +89,7 @@ fun EditGroupScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("Member")
-                            IconButton(onClick = { vm.removeMember(groupId, id) }, enabled = vm.isOnline) {
+                            IconButton(onClick = { vm.removeMember(groupId, id) }, enabled = vm.isOnline && canRemove) {
                                 Icon(Icons.Default.Delete, contentDescription = "Remove ${user.name}")
                             }
                         }

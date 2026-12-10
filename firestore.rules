@@ -15,9 +15,21 @@ service cloud.firestore {
       return request.auth.token.email.lower();
     }
 
+    function groupData(groupId) {
+      return get(/databases/$(database)/documents/groups/$(groupId)).data;
+    }
+
     function memberOf(groupId) {
-      return signedIn()
-        && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds;
+      return signedIn() && request.auth.uid in groupData(groupId).memberIds;
+    }
+
+    function adminOf(groupId) {
+      return signedIn() && request.auth.uid == groupData(groupId).adminId;
+    }
+
+    // A whole number of cents above zero.
+    function validAmount(amount) {
+      return amount is int && amount > 0;
     }
 
     // True if the write changes no fields other than [keys].
@@ -69,6 +81,37 @@ service cloud.firestore {
 
       // 09 ADMIN ONLY: delete group.
       allow delete: if isAdmin();
+
+      // 13, 18, 19: any member can add or edit an expense between members of the group.
+      // Deleted only with the group (ADMIN ONLY), there is no single-expense delete in the model.
+      match /expenses/{expenseId} {
+        function validExpense() {
+          let e = request.resource.data;
+          let members = groupData(groupId).memberIds;
+          return e.keys().hasOnly(['description', 'amount', 'paidById', 'splitBetween', 'note', 'hasReceipt', 'date', 'createdAt'])
+            && e.description is string && e.description.size() > 0
+            && validAmount(e.amount)
+            && e.paidById in members
+            && e.splitBetween is list && e.splitBetween.size() > 0
+            && members.toSet().hasAll(e.splitBetween);
+        }
+
+        allow read: if memberOf(groupId);
+        allow create, update: if memberOf(groupId) && validExpense();
+        allow delete: if adminOf(groupId);
+      }
+
+      // 21, 22: a member records a payment they made to another member. Payments are never edited.
+      match /payments/{paymentId} {
+        allow read: if memberOf(groupId);
+        allow create: if memberOf(groupId)
+          && request.resource.data.keys().hasOnly(['fromId', 'toId', 'amount', 'date', 'createdAt'])
+          && request.resource.data.fromId == request.auth.uid
+          && request.resource.data.toId in groupData(groupId).memberIds
+          && request.resource.data.toId != request.auth.uid
+          && validAmount(request.resource.data.amount);
+        allow delete: if adminOf(groupId);
+      }
     }
 
     // An email invitation, id "{groupId}_{email}" (12, 04, 10, 25).

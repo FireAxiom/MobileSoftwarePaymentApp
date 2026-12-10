@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.lifecycle.ViewModel
 import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
@@ -16,10 +17,13 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.UserProfileChangeRequest
+import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import kotlin.math.abs
@@ -28,9 +32,11 @@ import kotlin.math.abs
  * The app's single source of data. Screens read the lists below and call the functions to
  * change them; because they are Compose "state", screens redraw automatically.
  *
- * Real backend: Firebase Auth, and users/{uid}, groups/{groupId} and invites/{groupId}_{email}
- * in Firestore.
- * Still in memory (resets on restart): expenses, payments and notifications.
+ * Real backend: Firebase Auth, and in Firestore users/{uid}, groups/{groupId} (with its expenses
+ * and payments subcollections) and invites/{groupId}_{email}.
+ * Still in memory (resets on restart): notifications and settings.
+ *
+ * Without a logged-in user (previews, unit tests) changes stay local and Firestore isn't touched.
  */
 class AppViewModel : ViewModel() {
 
@@ -40,6 +46,8 @@ class AppViewModel : ViewModel() {
             currentUser = SampleData.me
             SampleData.users.forEach { users[it.id] = it }
             groups.addAll(SampleData.groups)
+            expenses.addAll(SampleData.expenses)
+            payments.addAll(SampleData.payments)
             invites.addAll(SampleData.invites)
             sentInvites.addAll(SampleData.sentInvites)
             pendingInvites.addAll(SampleData.sentInvites)
@@ -55,8 +63,10 @@ class AppViewModel : ViewModel() {
 
     /** My groups, kept live from Firestore (groups where memberIds contains my uid). */
     val groups = mutableStateListOf<Group>()
-    val expenses = mutableStateListOf<Expense>().apply { addAll(SampleData.expenses) }
-    val payments = mutableStateListOf<Payment>().apply { addAll(elements = SampleData.payments) }
+
+    /** Expenses and payments of all my groups, kept live from groups/{id}/expenses and /payments. */
+    val expenses = mutableStateListOf<Expense>()
+    val payments = mutableStateListOf<Payment>()
 
     /** Invitations sent to my email (04, 10). */
     val invites = mutableStateListOf<Invite>()
@@ -115,6 +125,11 @@ class AppViewModel : ViewModel() {
     /** Live Firestore queries for the logged-in account; removed on log out. */
     private val sessionListeners = mutableListOf<ListenerRegistration>()
     private val requestedUsers = mutableSetOf<String>()
+
+    /** Expense + payment listeners per group, started and stopped as groups come and go. */
+    private val groupDataListeners = mutableMapOf<String, List<ListenerRegistration>>()
+
+    private val hasSession get() = currentUid != null
 
     /** True while a login / sign-up request is in flight (use it to show a spinner / disable buttons). */
     var isAuthLoading by mutableStateOf(false)
@@ -249,10 +264,14 @@ class AppViewModel : ViewModel() {
     private fun startSession(uid: String, email: String) {
         stopListening()
         currentUid = uid
-        sessionListeners += listen(db.collection("groups").whereArrayContains("memberIds", uid), "Couldn't load your groups.") { docs ->
+        val myGroups = db.collection("groups").whereArrayContains("memberIds", uid)
+        sessionListeners += listen(myGroups, "Couldn't load your groups.", includeMetadata = true) { docs ->
             val loaded = docs.mapNotNull { groupFromFirestore(it.id, it.data) }.sortedBy { it.name.lowercase() }
             groups.replaceWith(loaded)
             loadUsers(loaded.flatMap { it.memberIds })
+            // A group I just created offline isn't on the server yet, so reading its expenses would
+            // be refused: wait until it is (includeMetadata makes this run again when it arrives).
+            listenToGroupData(docs.filterNot { it.metadata.hasPendingWrites() }.map { it.id }.toSet())
         }
         sessionListeners += listen(invitesRef.whereEqualTo("email", normalizeEmail(email)), "Couldn't load your invitations.") { docs ->
             val loaded = docs.mapNotNull { inviteFromFirestore(it.id, it.data) }
@@ -267,17 +286,60 @@ class AppViewModel : ViewModel() {
     private fun stopListening() {
         sessionListeners.forEach { it.remove() }
         sessionListeners.clear()
+        listenToGroupData(emptySet())
     }
 
-    /** Calls [onDocs] with the query's documents now and after every change (including my own offline writes). */
-    private fun listen(query: Query, error: String, onDocs: (List<DocumentSnapshot>) -> Unit): ListenerRegistration =
-        query.addSnapshotListener { snapshot, e ->
+    private fun expensesRef(groupId: String) = groupDoc(groupId).collection("expenses")
+    private fun paymentsRef(groupId: String) = groupDoc(groupId).collection("payments")
+
+    /** Starts expense/payment listeners for new groups in [groupIds] and stops those of groups I left. */
+    private fun listenToGroupData(groupIds: Set<String>) {
+        (groupDataListeners.keys - groupIds).forEach { groupId ->
+            groupDataListeners.remove(groupId)?.forEach { it.remove() }
+            expenses.removeAll { it.groupId == groupId }
+            payments.removeAll { it.groupId == groupId }
+        }
+        (groupIds - groupDataListeners.keys).forEach { groupId ->
+            // Errors here are expected when I've just been removed or the group was deleted: no message.
+            // Forget the listeners so the next groups update starts them again if I'm still a member.
+            val onError: (FirebaseFirestoreException) -> Unit = {
+                groupDataListeners.remove(groupId)?.forEach { it.remove() }
+            }
+            groupDataListeners[groupId] = listOf(
+                listen(expensesRef(groupId), onError = onError) { docs ->
+                    val loaded = docs.mapNotNull { expenseFromFirestore(it.id, groupId, it.data) }.sortedBy { it.createdAt }
+                    expenses.removeAll { it.groupId == groupId }
+                    expenses.addAll(loaded)
+                },
+                listen(paymentsRef(groupId), onError = onError) { docs ->
+                    val loaded = docs.mapNotNull { paymentFromFirestore(it.id, groupId, it.data) }.sortedBy { it.createdAt }
+                    payments.removeAll { it.groupId == groupId }
+                    payments.addAll(loaded)
+                },
+            )
+        }
+    }
+
+    /**
+     * Calls [onDocs] with the query's documents now and after every change (including my own offline
+     * writes). On failure shows "[error] Please try again.", or calls [onError] instead.
+     */
+    private fun listen(
+        query: Query,
+        error: String = "",
+        includeMetadata: Boolean = false,
+        onError: ((FirebaseFirestoreException) -> Unit)? = null,
+        onDocs: (List<DocumentSnapshot>) -> Unit,
+    ): ListenerRegistration {
+        val changes = if (includeMetadata) MetadataChanges.INCLUDE else MetadataChanges.EXCLUDE
+        return query.addSnapshotListener(changes) { snapshot, e ->
             if (e != null) {
-                feedback = "$error Please try again."
+                if (onError != null) onError(e) else feedback = "$error Please try again."
                 return@addSnapshotListener
             }
             onDocs(snapshot?.documents.orEmpty())
         }
+    }
 
     private fun <T> SnapshotStateList<T>.replaceWith(items: List<T>) {
         clear()
@@ -306,6 +368,15 @@ class AppViewModel : ViewModel() {
 
     private fun Task<*>.onFailure(message: String) = addOnFailureListener { feedback = message }
 
+    /** A new Firestore document id, or a local one when there's no session (previews, tests). */
+    private fun newDocId(collection: () -> CollectionReference, localPrefix: String): String =
+        if (hasSession) collection().document().id else newId(localPrefix)
+
+    /** Runs a Firestore write only when logged in; [failure] is shown if the server refuses it. */
+    private fun remote(failure: String, write: () -> Task<*>) {
+        if (hasSession) write().onFailure(failure)
+    }
+
     fun createGroup(name: String, description: String): String {
         val ref = db.collection("groups").document()
         val group = Group(ref.id, name.trim(), description.trim(), listOf(myId), adminId = myId)
@@ -323,6 +394,7 @@ class AppViewModel : ViewModel() {
     }
 
     fun removeMember(groupId: String, userId: String) {
+        if (!canRemoveMember(groupId, userId)) return
         changeGroup(groupId) { it.copy(memberIds = it.memberIds - userId) }
         groupDoc(groupId).update("memberIds", FieldValue.arrayRemove(userId))
             .onFailure("Couldn't remove the member. Please try again.")
@@ -338,15 +410,24 @@ class AppViewModel : ViewModel() {
 
     fun deleteGroup(groupId: String) {
         groups.removeAll { it.id == groupId }
-        // Delete the group's invites in the same batch: once the group is gone, nobody may touch them.
-        invitesRef.whereEqualTo("groupId", groupId).get().addOnCompleteListener { task ->
-            val batch = db.batch()
-            if (task.isSuccessful) task.result.documents.forEach { batch.delete(it.reference) }
-            batch.delete(groupDoc(groupId))
-            batch.commit().onFailure("Couldn't delete the group. Please try again.")
-        }
         expenses.removeAll { it.groupId == groupId }
         payments.removeAll { it.groupId == groupId }
+        // Firestore doesn't delete subcollections with their parent, so delete the expenses, payments
+        // and invites first and the group last: the rules check the group to allow those deletes.
+        val lookups = listOf(
+            expensesRef(groupId).get(),
+            paymentsRef(groupId).get(),
+            invitesRef.whereEqualTo("groupId", groupId).get(),
+        )
+        Tasks.whenAllComplete(lookups).addOnCompleteListener {
+            val docs = lookups.filter { it.isSuccessful }.flatMap { task -> task.result.documents.map { it.reference } }
+            // One batch holds at most 500 writes. Batches are sent in order, so the group still goes last.
+            (docs + groupDoc(groupId)).chunked(500).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { batch.delete(it) }
+                batch.commit().onFailure("Couldn't delete the group. Please try again.")
+            }
+        }
         sync("Group deletion")
     }
 
@@ -435,8 +516,10 @@ class AppViewModel : ViewModel() {
         note: String,
         hasReceipt: Boolean,
     ): String {
-        val id = newId("e")
-        expenses.add(Expense(id, groupId, description, amount, paidById, splitBetween, note, hasReceipt, today()))
+        val id = newDocId({ expensesRef(groupId) }, "e")
+        val expense = Expense(id, groupId, description, amount, paidById, splitBetween, note, hasReceipt, today(), System.currentTimeMillis())
+        expenses.add(expense)
+        remote("Couldn't save the expense. Please try again.") { expensesRef(groupId).document(id).set(expense.toFirestore()) }
         sync("Expense")
         return id
     }
@@ -444,6 +527,9 @@ class AppViewModel : ViewModel() {
     fun updateExpense(expense: Expense) {
         val index = expenses.indexOfFirst { it.id == expense.id }
         if (index >= 0) expenses[index] = expense
+        remote("Couldn't save the expense changes. Please try again.") {
+            expensesRef(expense.groupId).document(expense.id).set(expense.toFirestore())
+        }
         sync("Expense changes")
     }
 
@@ -465,13 +551,18 @@ class AppViewModel : ViewModel() {
     }
 
     /** The most I can pay [toId] in this group: paying more than this is not allowed. */
+    /** Members can only be removed when settled up, otherwise their debts would vanish (09). */
+    fun canRemoveMember(groupId: String, userId: String): Boolean = netBalance(groupId, userId) == 0L
+
     fun outstanding(groupId: String, toId: String): Long = DebtCalculation.outstanding(debts(groupId), myId, toId)
 
     /** Records my payment to [toId]. Returns null (and records nothing) if it is zero or more than I owe. */
     fun recordPayment(groupId: String, toId: String, amount: Long): String? {
         if (!DebtCalculation.isValidPayment(amount, outstanding(groupId, toId))) return null
-        val id = newId("p")
-        payments.add(Payment(id, groupId, myId, toId, amount, today()))
+        val id = newDocId({ paymentsRef(groupId) }, "p")
+        val payment = Payment(id, groupId, myId, toId, amount, today(), System.currentTimeMillis())
+        payments.add(payment)
+        remote("Couldn't record the payment. Please try again.") { paymentsRef(groupId).document(id).set(payment.toFirestore()) }
         sync("Payment")
         return id
     }

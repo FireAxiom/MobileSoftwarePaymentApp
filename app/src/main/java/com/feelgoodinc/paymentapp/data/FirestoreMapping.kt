@@ -55,6 +55,58 @@ fun inviteFromFirestore(id: String, data: Map<String, Any?>?): Invite? {
     )
 }
 
+/** groups/{groupId}/expenses/{expenseId}. The ids come from the path, so they aren't stored. */
+fun Expense.toFirestore(): Map<String, Any> = mapOf(
+    "description" to description,
+    "amount" to amount,
+    "paidById" to paidById,
+    "splitBetween" to splitBetween,
+    "note" to note,
+    "hasReceipt" to hasReceipt,
+    "date" to date,
+    "createdAt" to createdAt,
+)
+
+/** Returns null for a document that lacks a required field. */
+fun expenseFromFirestore(id: String, groupId: String, data: Map<String, Any?>?): Expense? {
+    if (data == null) return null
+    return Expense(
+        id = id,
+        groupId = groupId,
+        description = data["description"] as? String ?: return null,
+        amount = (data["amount"] as? Number)?.toLong() ?: return null,
+        paidById = data["paidById"] as? String ?: return null,
+        splitBetween = (data["splitBetween"] as? List<*>)?.filterIsInstance<String>() ?: return null,
+        note = data["note"] as? String ?: "",
+        hasReceipt = data["hasReceipt"] as? Boolean ?: false,
+        date = data["date"] as? String ?: "",
+        createdAt = (data["createdAt"] as? Number)?.toLong() ?: 0L,
+    )
+}
+
+/** groups/{groupId}/payments/{paymentId}. The ids come from the path, so they aren't stored. */
+fun Payment.toFirestore(): Map<String, Any> = mapOf(
+    "fromId" to fromId,
+    "toId" to toId,
+    "amount" to amount,
+    "date" to date,
+    "createdAt" to createdAt,
+)
+
+/** Returns null for a document that lacks a required field. */
+fun paymentFromFirestore(id: String, groupId: String, data: Map<String, Any?>?): Payment? {
+    if (data == null) return null
+    return Payment(
+        id = id,
+        groupId = groupId,
+        fromId = data["fromId"] as? String ?: return null,
+        toId = data["toId"] as? String ?: return null,
+        amount = (data["amount"] as? Number)?.toLong() ?: return null,
+        date = data["date"] as? String ?: "",
+        createdAt = (data["createdAt"] as? Number)?.toLong() ?: 0L,
+    )
+}
+
 /** users/{uid}. A missing document still gives a usable [User]. */
 fun userFromFirestore(id: String, data: Map<String, Any?>?): User = User(
     id = id,

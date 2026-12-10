@@ -22,7 +22,8 @@ data class Expense(
     val splitBetween: List<String>, // split equally between these people
     val note: String = "",
     val hasReceipt: Boolean = false,
-    val date: String,
+    val date: String, // shown as is: "Oct 16, 2026"
+    val createdAt: Long = 0L, // epoch millis, for ordering
 )
 
 /** A payment that was made outside the app and is only recorded here. */
@@ -33,6 +34,7 @@ data class Payment(
     val toId: String,
     val amount: Long, // cents
     val date: String,
+    val createdAt: Long = 0L, // epoch millis, for ordering
 )
 
 /** "fromId owes toId this amount" (cents) – calculated by DebtCalculation, never stored. */
