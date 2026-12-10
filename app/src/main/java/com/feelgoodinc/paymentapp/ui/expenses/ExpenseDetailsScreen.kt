@@ -101,7 +101,7 @@ fun ExpenseDetailsScreen(
 @Composable
 fun ExpenseDetailsScreenPreview() {
     ExpenseDetailsScreen(
-        vm = AppViewModel(),
+        vm = AppViewModel.preview(),
         expenseId = "e1",
         onBack = {},
         onEdit = {},

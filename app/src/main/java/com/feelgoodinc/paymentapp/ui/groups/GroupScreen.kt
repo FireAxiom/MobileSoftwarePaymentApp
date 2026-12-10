@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.feelgoodinc.paymentapp.data.AppViewModel
-import com.feelgoodinc.paymentapp.data.ME
 import com.feelgoodinc.paymentapp.data.balanceText
 import com.feelgoodinc.paymentapp.data.money
 import com.feelgoodinc.paymentapp.data.perPersonText
@@ -61,10 +60,10 @@ fun GroupScreen(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val myNet = vm.myNet(groupId)
                 Text(balanceText(myNet), style = MaterialTheme.typography.titleMedium, color = balanceColor(myNet))
-                debts.filter { it.fromId == ME }.forEach {
+                debts.filter { it.fromId == vm.myId }.forEach {
                     Text("You owe ${money(it.amount)} to ${vm.user(it.toId).name}", color = balanceColor(-it.amount))
                 }
-                debts.filter { it.toId == ME }.forEach {
+                debts.filter { it.toId == vm.myId }.forEach {
                     Text("${vm.user(it.fromId).name} owes you ${money(it.amount)}", color = balanceColor(it.amount))
                 }
                 SecondaryButton("View balances / settle up", onClick = onOpenBalances)
@@ -96,7 +95,7 @@ fun GroupScreen(
 @Composable
 fun GroupScreenPreview() {
     GroupScreen(
-        vm = AppViewModel(),
+        vm = AppViewModel.preview(),
         groupId = "g1",
         onBack = {},
         onEdit = {},

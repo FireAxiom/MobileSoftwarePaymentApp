@@ -8,6 +8,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.feelgoodinc.paymentapp.data.AppViewModel
 import com.feelgoodinc.paymentapp.data.Invite
+import com.feelgoodinc.paymentapp.data.SampleData
 import com.feelgoodinc.paymentapp.data.money
 import com.feelgoodinc.paymentapp.ui.components.LabelValue
 import com.feelgoodinc.paymentapp.ui.components.OfflineBanner
@@ -46,14 +47,8 @@ fun InviteSheet(vm: AppViewModel, invite: Invite, onClose: () -> Unit) {
 fun InviteSheetPreview() {
     MaterialTheme {
         InviteSheet(
-            vm = AppViewModel(),
-            invite = Invite(
-                id = "i1",
-                groupName = "Sunday hike",
-                description = "Join Maya and Sam to split the day's expenses.",
-                fromUserId = "maya",
-                memberIds = listOf("maya", "sam"),
-            ),
+            vm = AppViewModel.preview(),
+            invite = SampleData.invites.first(),
             onClose = {},
         )
     }

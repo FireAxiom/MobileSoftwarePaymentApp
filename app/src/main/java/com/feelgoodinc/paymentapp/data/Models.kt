@@ -38,19 +38,23 @@ data class Payment(
 /** "fromId owes toId this amount" (cents) – calculated by DebtCalculation, never stored. */
 data class Debt(val fromId: String, val toId: String, val amount: Long)
 
-/** An invitation someone sent to me (shown in Notifications, screen 10). */
+/**
+ * An invitation to join a group, stored at invites/{groupId}_{email} (see [inviteId]).
+ * The same document is "received" for the invited email (04, 10) and "pending" for the group (12, 25).
+ * [groupName], [description] and [memberIds] are copied when it is sent, because the invited
+ * person can't read the group until they have joined.
+ */
 data class Invite(
     val id: String,
+    val groupId: String,
     val groupName: String,
     val description: String,
     val fromUserId: String,
+    val email: String, // normalized, see normalizeEmail
     val memberIds: List<String>,
 )
 
-/** An invitation I sent to someone (shown as "Pending" on screen 12). */
-data class SentInvite(val id: String, val groupId: String, val email: String)
-
-enum class NotificationType { INVITE, ACTIVITY, SYNC }
+enum class NotificationType { ACTIVITY, SYNC }
 
 data class AppNotification(
     val id: String,
@@ -60,7 +64,6 @@ data class AppNotification(
     val time: String,
     val groupId: String? = null,
     val expenseId: String? = null,
-    val inviteId: String? = null,
 )
 
 data class Settings(

@@ -77,7 +77,7 @@ fun AccountSettingsScreen(
 @Composable
 fun AccountSettingsScreenPreview() {
     AccountSettingsScreen(
-        vm = AppViewModel(),
+        vm = AppViewModel.preview(),
         onBack = {},
         onAccountDeleted = {},
     )

@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.feelgoodinc.paymentapp.data.AppViewModel
-import com.feelgoodinc.paymentapp.data.ME
 import com.feelgoodinc.paymentapp.data.money
 import com.feelgoodinc.paymentapp.data.netText
 import com.feelgoodinc.paymentapp.ui.components.AppScreen
@@ -50,8 +49,8 @@ fun BalancesScreen(
         return
     }
     val debts = vm.debts(groupId)
-    val myDebts = debts.filter { it.fromId == ME }
-    val owedToMe = debts.filter { it.toId == ME }
+    val myDebts = debts.filter { it.fromId == vm.myId }
+    val owedToMe = debts.filter { it.toId == vm.myId }
     var reminded by remember { mutableStateOf(setOf<String>()) }
 
     AppScreen(
@@ -73,7 +72,7 @@ fun BalancesScreen(
                         color = balanceColor(-debt.amount),
                     )
                     Text(
-                        "Your share ${money(vm.shareOf(groupId, ME))} · You paid ${money(vm.paidBy(groupId, ME))}",
+                        "Your share ${money(vm.shareOf(groupId, vm.myId))} · You paid ${money(vm.paidBy(groupId, vm.myId))}",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     PrimaryButton("Pay full amount — ${money(debt.amount)}") { onPay(debt.toId, false) }
@@ -120,7 +119,7 @@ fun BalancesScreen(
 @Composable
 fun BalancesScreenPreview() {
     BalancesScreen(
-        vm = AppViewModel(),
+        vm = AppViewModel.preview(),
         groupId = "g1",
         onBack = {},
         onPay = { _, _ -> },

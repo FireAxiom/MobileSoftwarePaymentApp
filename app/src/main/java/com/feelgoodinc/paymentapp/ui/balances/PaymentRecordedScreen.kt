@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.feelgoodinc.paymentapp.data.AppViewModel
-import com.feelgoodinc.paymentapp.data.ME
 import com.feelgoodinc.paymentapp.data.money
 import com.feelgoodinc.paymentapp.ui.components.AppScreen
 import com.feelgoodinc.paymentapp.ui.components.LabelValue
@@ -49,7 +48,7 @@ fun PaymentRecordedScreen(vm: AppViewModel, paymentId: String, onDone: () -> Uni
 @Composable
 fun PaymentRecordedScreenPreview() {
     PaymentRecordedScreen(
-        vm = AppViewModel(),
+        vm = AppViewModel.preview(),
         paymentId = "p1",
         onDone = {},
     )
