@@ -95,7 +95,13 @@ fun BalancesScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // 20 · Remind member: bell only next to people who owe me.
                         if (owesMe) {
-                            IconButton(onClick = { reminded = reminded + id }) {
+                            IconButton(
+                                onClick = {
+                                    vm.remindMember(groupId, id)
+                                    reminded = reminded + id
+                                },
+                                enabled = id !in reminded, // one reminder per visit
+                            ) {
                                 Icon(
                                     if (id in reminded) Icons.Default.Check else Icons.Default.Notifications,
                                     contentDescription = "Remind ${vm.user(id).name}",

@@ -56,16 +56,26 @@ data class Invite(
     val memberIds: List<String>,
 )
 
-enum class NotificationType { ACTIVITY, SYNC }
+/** What a notification is about; decides where tapping it goes and which setting (27) hides it. */
+enum class NotificationType {
+    EXPENSE, // someone added or edited an expense → 18
+    PAYMENT, // someone recorded a payment to me → 07
+    REMINDER, // someone reminds me what I owe them → 20
+    MEMBER, // someone joined one of my groups → 07
+    GROUP, // I was removed, or the group was deleted → nowhere
+    SYNC, // this device's offline changes were synced (local only, never stored)
+}
 
+/** Stored at users/{uid}/notifications/{id}, written by whoever did the action (04). */
 data class AppNotification(
     val id: String,
     val type: NotificationType,
     val title: String,
     val body: String,
-    val time: String,
+    val createdAt: Long, // epoch millis
     val groupId: String? = null,
     val expenseId: String? = null,
+    val fromUserId: String? = null,
 )
 
 data class Settings(

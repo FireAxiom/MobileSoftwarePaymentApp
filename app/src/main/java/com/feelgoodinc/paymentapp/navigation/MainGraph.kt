@@ -37,6 +37,7 @@ fun NavGraphBuilder.mainGraph(nav: NavController, vm: AppViewModel) {
                 vm = vm,
                 onOpenGroup = { nav.navigate(Routes.group(it)) },
                 onOpenExpense = { nav.navigate(Routes.expense(it)) },
+                onOpenBalances = { nav.navigate(Routes.balances(it)) },
             )
         }
 

@@ -26,6 +26,7 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.WriteBatch
 import kotlin.math.abs
 
 /**
@@ -34,13 +35,16 @@ import kotlin.math.abs
  *
  * Real backend: Firebase Auth, and in Firestore users/{uid}, groups/{groupId} (with its expenses
  * and payments subcollections) and invites/{groupId}_{email}.
- * Still in memory (resets on restart): notifications and settings.
+ * users/{uid}/notifications holds each person's feed; the person who acts writes it (no server code).
+ * Still in memory (resets on restart): settings and "Sync succeeded" notifications.
  *
  * Without a logged-in user (previews, unit tests) changes stay local and Firestore isn't touched.
  */
 class AppViewModel : ViewModel() {
 
     companion object {
+        private const val MAX_NOTIFICATIONS = 50L
+
         /** A view model filled with the wireframe examples, for Compose @Preview only (no Firebase). */
         fun preview(): AppViewModel = AppViewModel().apply {
             currentUser = SampleData.me
@@ -48,6 +52,8 @@ class AppViewModel : ViewModel() {
             groups.addAll(SampleData.groups)
             expenses.addAll(SampleData.expenses)
             payments.addAll(SampleData.payments)
+            storedNotifications.addAll(SampleData.notifications)
+            refreshNotifications()
             invites.addAll(SampleData.invites)
             sentInvites.addAll(SampleData.sentInvites)
             pendingInvites.addAll(SampleData.sentInvites)
@@ -76,7 +82,11 @@ class AppViewModel : ViewModel() {
 
     /** Pending invitations of the group open on 12 Invite people, from any member. See [watchPendingInvites]. */
     val pendingInvites = mutableStateListOf<Invite>()
-    val notifications = mutableStateListOf<AppNotification>().apply { addAll(SampleData.notifications) }
+
+    /** My feed (04), newest first: stored ones from users/{uid}/notifications plus this device's sync results. */
+    val notifications = mutableStateListOf<AppNotification>()
+    private val storedNotifications = mutableListOf<AppNotification>()
+    private val localNotifications = mutableListOf<AppNotification>()
     var settings by mutableStateOf(Settings())
         private set
 
@@ -211,6 +221,9 @@ class AppViewModel : ViewModel() {
         invites.clear()
         sentInvites.clear()
         pendingInvites.clear()
+        storedNotifications.clear()
+        localNotifications.clear()
+        refreshNotifications()
         users.clear()
         requestedUsers.clear()
     }
@@ -280,6 +293,13 @@ class AppViewModel : ViewModel() {
         }
         sessionListeners += listen(invitesRef.whereEqualTo("fromUserId", uid), "Couldn't load your sent invitations.") { docs ->
             sentInvites.replaceWith(docs.mapNotNull { inviteFromFirestore(it.id, it.data) })
+        }
+        val myFeed = notificationsRef(uid).orderBy("createdAt", Query.Direction.DESCENDING).limit(MAX_NOTIFICATIONS)
+        sessionListeners += listen(myFeed, "Couldn't load your notifications.") { docs ->
+            storedNotifications.clear()
+            storedNotifications.addAll(docs.mapNotNull { notificationFromFirestore(it.id, it.data) })
+            refreshNotifications()
+            loadUsers(storedNotifications.mapNotNull { it.fromUserId })
         }
     }
 
@@ -360,11 +380,57 @@ class AppViewModel : ViewModel() {
         sync("Settings")
     }
 
+    private fun groupDoc(id: String) = db.collection("groups").document(id)
+
+    // ---------- Notifications (04) ----------
+
+    /** Only what the notification settings (27) allow. */
+    fun visibleNotifications(): List<AppNotification> = notifications.filter { isShown(it.type, settings) }
+
+    private fun refreshNotifications() {
+        notifications.replaceWith((storedNotifications + localNotifications).sortedByDescending { it.createdAt })
+    }
+
+    private fun notificationsRef(uid: String) = db.collection("users").document(uid).collection("notifications")
+
+    private val myFirstName get() = currentUser.name.substringBefore(" ").ifBlank { "Someone" }
+
+    /**
+     * Adds a notification for each of [recipients] except me to this batch, so it is sent together
+     * with the change it describes (and queued with it while offline).
+     */
+    private fun WriteBatch.notify(
+        recipients: Collection<String>,
+        type: NotificationType,
+        title: String,
+        body: String,
+        groupId: String,
+        expenseId: String? = null,
+    ): WriteBatch {
+        val now = System.currentTimeMillis()
+        recipients.toSet().filter { it != myId }.forEach { uid ->
+            val ref = notificationsRef(uid).document()
+            set(ref, AppNotification(ref.id, type, title, body, now, groupId, expenseId, fromUserId = myId).toFirestore())
+        }
+        return this
+    }
+
+    /** 20 · Remind member: tells [userId] how much they still owe me in this group. */
+    fun remindMember(groupId: String, userId: String) {
+        val group = group(groupId) ?: return
+        val owed = DebtCalculation.outstanding(debts(groupId), userId, myId)
+        if (owed <= 0L) return
+        remote("Couldn't send the reminder. Please try again.") {
+            db.batch()
+                .notify(listOf(userId), NotificationType.REMINDER, "$myFirstName reminds you that you owe ${money(owed)}", group.name, groupId)
+                .commit()
+        }
+        sync("Reminder")
+    }
+
     // ---------- Groups (05, 08, 09, 12) ----------
     // Each change is applied to the local list at once (so the next screen can show it), then written
     // to Firestore. The groups listener then replaces the local copy with the stored one.
-
-    private fun groupDoc(id: String) = db.collection("groups").document(id)
 
     private fun Task<*>.onFailure(message: String) = addOnFailureListener { feedback = message }
 
@@ -395,8 +461,12 @@ class AppViewModel : ViewModel() {
 
     fun removeMember(groupId: String, userId: String) {
         if (!canRemoveMember(groupId, userId)) return
+        val group = group(groupId) ?: return
         changeGroup(groupId) { it.copy(memberIds = it.memberIds - userId) }
-        groupDoc(groupId).update("memberIds", FieldValue.arrayRemove(userId))
+        db.batch()
+            .update(groupDoc(groupId), "memberIds", FieldValue.arrayRemove(userId))
+            .notify(listOf(userId), NotificationType.GROUP, "You were removed from ${group.name}", "By $myFirstName", groupId)
+            .commit()
             .onFailure("Couldn't remove the member. Please try again.")
         sync("Member removal")
     }
@@ -409,6 +479,7 @@ class AppViewModel : ViewModel() {
     }
 
     fun deleteGroup(groupId: String) {
+        val group = group(groupId) ?: return
         groups.removeAll { it.id == groupId }
         expenses.removeAll { it.groupId == groupId }
         payments.removeAll { it.groupId == groupId }
@@ -422,11 +493,17 @@ class AppViewModel : ViewModel() {
         Tasks.whenAllComplete(lookups).addOnCompleteListener {
             val docs = lookups.filter { it.isSuccessful }.flatMap { task -> task.result.documents.map { it.reference } }
             // One batch holds at most 500 writes. Batches are sent in order, so the group still goes last.
-            (docs + groupDoc(groupId)).chunked(500).forEach { chunk ->
+            docs.chunked(500).forEach { chunk ->
                 val batch = db.batch()
                 chunk.forEach { batch.delete(it) }
                 batch.commit().onFailure("Couldn't delete the group. Please try again.")
             }
+            // The rules check membership in the group as it was before this batch, so members can still be notified.
+            db.batch()
+                .delete(groupDoc(groupId))
+                .notify(group.memberIds, NotificationType.GROUP, "$myFirstName deleted ${group.name}", "Its expenses and balances are gone", groupId)
+                .commit()
+                .onFailure("Couldn't delete the group. Please try again.")
         }
         sync("Group deletion")
     }
@@ -492,12 +569,19 @@ class AppViewModel : ViewModel() {
             .update(groupDoc(invite.groupId), "memberIds", FieldValue.arrayUnion(myId))
             .delete(invitesRef.document(invite.id))
             .commit()
+            .addOnSuccessListener { notifyJoined(invite.groupId) }
             .onFailure("Couldn't join ${invite.groupName}. The group may have been deleted – decline the invitation to remove it.")
-        notifications.add(
-            0,
-            AppNotification(newId("n"), NotificationType.ACTIVITY, "You joined ${invite.groupName}", "Find it in Groups", "Just now", groupId = invite.groupId),
-        )
         sync("Invite response")
+    }
+
+    /** Once I'm a member I may read the group, so the current members (not the invite's old list) are told. */
+    private fun notifyJoined(groupId: String) {
+        groupDoc(groupId).get().addOnSuccessListener { doc ->
+            val group = groupFromFirestore(doc.id, doc.data) ?: return@addOnSuccessListener
+            db.batch()
+                .notify(group.memberIds, NotificationType.MEMBER, "$myFirstName joined ${group.name}", "${group.memberIds.size} members now", groupId)
+                .commit()
+        }
     }
 
     fun declineInvite(inviteId: String) {
@@ -519,7 +603,12 @@ class AppViewModel : ViewModel() {
         val id = newDocId({ expensesRef(groupId) }, "e")
         val expense = Expense(id, groupId, description, amount, paidById, splitBetween, note, hasReceipt, today(), System.currentTimeMillis())
         expenses.add(expense)
-        remote("Couldn't save the expense. Please try again.") { expensesRef(groupId).document(id).set(expense.toFirestore()) }
+        remote("Couldn't save the expense. Please try again.") {
+            db.batch()
+                .set(expensesRef(groupId).document(id), expense.toFirestore())
+                .notifyExpense(expense, "added")
+                .commit()
+        }
         sync("Expense")
         return id
     }
@@ -528,9 +617,25 @@ class AppViewModel : ViewModel() {
         val index = expenses.indexOfFirst { it.id == expense.id }
         if (index >= 0) expenses[index] = expense
         remote("Couldn't save the expense changes. Please try again.") {
-            expensesRef(expense.groupId).document(expense.id).set(expense.toFirestore())
+            db.batch()
+                .set(expensesRef(expense.groupId).document(expense.id), expense.toFirestore())
+                .notifyExpense(expense, "edited")
+                .commit()
         }
         sync("Expense changes")
+    }
+
+    /** "Maya added Groceries" / "Cabin weekend · $90.00" to everyone else in the group. */
+    private fun WriteBatch.notifyExpense(expense: Expense, action: String): WriteBatch {
+        val group = group(expense.groupId) ?: return this
+        return notify(
+            group.memberIds,
+            NotificationType.EXPENSE,
+            "$myFirstName $action ${expense.description}",
+            "${group.name} · ${money(expense.amount)}",
+            expense.groupId,
+            expense.id,
+        )
     }
 
     // ---------- Balances (07, 20–23) – the maths lives in DebtCalculation ----------
@@ -562,7 +667,12 @@ class AppViewModel : ViewModel() {
         val id = newDocId({ paymentsRef(groupId) }, "p")
         val payment = Payment(id, groupId, myId, toId, amount, today(), System.currentTimeMillis())
         payments.add(payment)
-        remote("Couldn't record the payment. Please try again.") { paymentsRef(groupId).document(id).set(payment.toFirestore()) }
+        remote("Couldn't record the payment. Please try again.") {
+            db.batch()
+                .set(paymentsRef(groupId).document(id), payment.toFirestore())
+                .notify(listOf(toId), NotificationType.PAYMENT, "$myFirstName paid you ${money(amount)}", group(groupId)?.name.orEmpty(), groupId)
+                .commit()
+        }
         sync("Payment")
         return id
     }
@@ -598,16 +708,14 @@ class AppViewModel : ViewModel() {
         val synced = requestQueue.retryAll(::sendToServer)
         if (synced.isNotEmpty()) { // NFR-07: only when a failed request has now succeeded
             val count = if (synced.size == 1) "1 change" else "${synced.size} changes"
-            notifications.add(
-                0,
-                AppNotification(
-                    newId("n"),
-                    NotificationType.SYNC,
-                    "Sync succeeded",
-                    "$count made while offline synced in the background: " + synced.joinToString { it.description } + ".",
-                    "Just now",
-                ),
+            localNotifications += AppNotification(
+                newId("n"),
+                NotificationType.SYNC,
+                "Sync succeeded",
+                "$count made while offline synced in the background: " + synced.joinToString { it.description } + ".",
+                System.currentTimeMillis(),
             )
+            refreshNotifications()
             feedback = "Back online – $count synced"
         }
     }

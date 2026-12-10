@@ -41,6 +41,20 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn();                // signed-in users can see names
       allow write: if request.auth.uid == uid;  // only you can edit your own profile
+
+      // 04: my notification feed. Only I can read it. There is no server code, so whoever acts
+      // writes the notification, and only about a group both of us are members of.
+      match /notifications/{notificationId} {
+        allow read: if request.auth.uid == uid;
+        allow create: if signedIn()
+          && uid != request.auth.uid
+          && request.resource.data.keys().hasOnly(['type', 'title', 'body', 'createdAt', 'groupId', 'expenseId', 'fromUserId'])
+          && request.resource.data.type in ['EXPENSE', 'PAYMENT', 'REMINDER', 'MEMBER', 'GROUP']
+          && request.resource.data.title is string
+          && request.resource.data.fromUserId == request.auth.uid
+          && memberOf(request.resource.data.groupId)
+          && uid in groupData(request.resource.data.groupId).memberIds;
+      }
     }
 
     // A group, readable and editable only by its members (05, 07, 08, 09).

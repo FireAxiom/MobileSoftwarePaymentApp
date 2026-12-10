@@ -107,6 +107,33 @@ fun paymentFromFirestore(id: String, groupId: String, data: Map<String, Any?>?):
     )
 }
 
+/** users/{uid}/notifications/{id}. Empty optional fields aren't stored. */
+fun AppNotification.toFirestore(): Map<String, Any> = buildMap {
+    put("type", type.name)
+    put("title", title)
+    put("body", body)
+    put("createdAt", createdAt)
+    groupId?.let { put("groupId", it) }
+    expenseId?.let { put("expenseId", it) }
+    fromUserId?.let { put("fromUserId", it) }
+}
+
+/** Returns null for a document that lacks a required field or has an unknown type (e.g. from a newer app). */
+fun notificationFromFirestore(id: String, data: Map<String, Any?>?): AppNotification? {
+    if (data == null) return null
+    val type = NotificationType.entries.find { it.name == data["type"] } ?: return null
+    return AppNotification(
+        id = id,
+        type = type,
+        title = data["title"] as? String ?: return null,
+        body = data["body"] as? String ?: "",
+        createdAt = (data["createdAt"] as? Number)?.toLong() ?: 0L,
+        groupId = data["groupId"] as? String,
+        expenseId = data["expenseId"] as? String,
+        fromUserId = data["fromUserId"] as? String,
+    )
+}
+
 /** users/{uid}. A missing document still gives a usable [User]. */
 fun userFromFirestore(id: String, data: Map<String, Any?>?): User = User(
     id = id,
