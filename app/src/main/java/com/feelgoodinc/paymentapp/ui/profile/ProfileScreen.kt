@@ -55,7 +55,7 @@ fun ProfileScreen(
 @Composable
 fun ProfileScreenPreview() {
     ProfileScreen(
-        vm = AppViewModel(),
+        vm = AppViewModel.preview(),
         onAppSettings = {},
         onAccountSettings = {},
         onLogOut = {},

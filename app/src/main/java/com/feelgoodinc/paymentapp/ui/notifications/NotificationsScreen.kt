@@ -78,7 +78,7 @@ fun NotificationsScreen(
 @Composable
 fun NotificationsScreenPreview() {
     NotificationsScreen(
-        vm = AppViewModel(),
+        vm = AppViewModel.preview(),
         onOpenGroup = {},
         onOpenExpense = {},
     )

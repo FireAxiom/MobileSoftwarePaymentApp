@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.tooling.preview.Preview
 import com.feelgoodinc.paymentapp.data.AppViewModel
-import com.feelgoodinc.paymentapp.data.ME
 import com.feelgoodinc.paymentapp.data.balanceText
 import com.feelgoodinc.paymentapp.ui.components.AppScreen
 import com.feelgoodinc.paymentapp.ui.components.AppTextField
@@ -52,7 +51,7 @@ fun EditGroupScreen(
     var name by rememberSaveable { mutableStateOf(group.name) }
     var description by rememberSaveable { mutableStateOf(group.description) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val iAmAdmin = group.adminId == ME
+    val iAmAdmin = group.adminId == vm.myId
     val myNet = vm.myNet(groupId)
     val hasBalance = myNet != 0L
 
@@ -74,7 +73,7 @@ fun EditGroupScreen(
         group.memberIds.forEach { id ->
             val user = vm.user(id)
             ClickableRow(
-                title = if (id == ME) "${user.name} (you)" else user.name,
+                title = if (id == vm.myId) "${user.name} (you)" else user.name,
                 subtitle = user.email,
                 trailingContent = {
                     when {
@@ -136,7 +135,7 @@ fun EditGroupScreen(
 @Composable
 fun EditGroupScreenPreview() {
     EditGroupScreen(
-        vm = AppViewModel(),
+        vm = AppViewModel.preview(),
         groupId = "g1",
         onBack = {},
         onInvite = {},

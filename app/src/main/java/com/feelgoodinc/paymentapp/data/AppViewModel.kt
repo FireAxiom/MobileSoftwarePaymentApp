@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import com.google.android.gms.tasks.Task
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
@@ -14,25 +15,39 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.UserProfileChangeRequest
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
 import kotlin.math.abs
 
 /**
- * The app's single source of data. For now it is a FAKE backend(Authentication is connected to the real backend): everything lives in memory
- * and resets when the app restarts. Screens read the lists below and call the functions to
+ * The app's single source of data. Screens read the lists below and call the functions to
  * change them; because they are Compose "state", screens redraw automatically.
  *
- * Later, the insides of these functions can be swapped for real API / database calls.
+ * Real backend: Firebase Auth, users/{uid} and groups/{groupId} in Firestore.
+ * Still in memory (resets on restart): expenses, payments, invites and notifications.
  */
 class AppViewModel : ViewModel() {
 
+    companion object {
+        /** A view model filled with the wireframe examples, for Compose @Preview only (no Firebase). */
+        fun preview(): AppViewModel = AppViewModel().apply {
+            currentUser = SampleData.me
+            SampleData.users.forEach { users[it.id] = it }
+            groups.addAll(SampleData.groups)
+        }
+    }
+
     // ---------- State ----------
-    var currentUser by mutableStateOf(SampleData.me)
+    var currentUser by mutableStateOf(User(ME, "", ""))
         private set
 
-    private val users = mutableStateMapOf<String, User>().apply { SampleData.users.forEach { put(it.id, it) } }
-    val groups = mutableStateListOf<Group>().apply { addAll(SampleData.groups) }
+    /** Profiles of the people in my groups, loaded from users/{uid}. */
+    private val users = mutableStateMapOf<String, User>()
+
+    /** My groups, kept live from Firestore (groups where memberIds contains my uid). */
+    val groups = mutableStateListOf<Group>()
     val expenses = mutableStateListOf<Expense>().apply { addAll(SampleData.expenses) }
     val payments = mutableStateListOf<Payment>().apply { addAll(elements = SampleData.payments) }
     val invites = mutableStateListOf<Invite>().apply { addAll(SampleData.invites) }
@@ -59,9 +74,9 @@ class AppViewModel : ViewModel() {
     private fun newId(prefix: String) = "$prefix${nextId++}"
 
     // ---------- Lookups ----------
-    fun user(id: String): User = users[id] ?: User(id, id, "")
-    fun displayName(id: String): String = if (id == ME) "You" else user(id).name
-    fun firstName(id: String): String = if (id == ME) "You" else user(id).name.substringBefore(" ")
+    fun user(id: String): User = users[id] ?: User(id, UNKNOWN_USER, "")
+    fun displayName(id: String): String = if (id == myId) "You" else user(id).name
+    fun firstName(id: String): String = if (id == myId) "You" else user(id).name.substringBefore(" ")
     fun group(id: String): Group? = groups.find { it.id == id }
     fun membersOf(group: Group): List<User> = group.memberIds.map { user(it) }
     fun expense(id: String): Expense? = expenses.find { it.id == id }
@@ -77,12 +92,15 @@ class AppViewModel : ViewModel() {
     private val auth: FirebaseAuth by lazy { FirebaseAuth.getInstance() }
     private val db: FirebaseFirestore by lazy { FirebaseFirestore.getInstance() }
 
-    /**
-     * The Firebase Auth uid of the logged-in user, or null when logged out.
-     * Screens still use [ME] for "me"; this is the real id stored in Firestore (users/{uid}).
-     */
+    /** The Firebase Auth uid of the logged-in user, or null when logged out. */
     var currentUid by mutableStateOf<String?>(null)
         private set
+
+    /** My id in groups, expenses and payments: the Firebase uid, or [ME] in previews and tests. */
+    val myId: String get() = currentUid ?: ME
+
+    private var groupsListener: ListenerRegistration? = null
+    private val requestedUsers = mutableSetOf<String>()
 
     /** True while a login / sign-up request is in flight (use it to show a spinner / disable buttons). */
     var isAuthLoading by mutableStateOf(false)
@@ -143,7 +161,7 @@ class AppViewModel : ViewModel() {
                     onResult(authErrorMessage(createTask.exception))
                     return@addOnCompleteListener
                 }
-                currentUid = firebaseUser.uid
+                startSession(firebaseUser.uid)
                 // Account exists; now store the display name on the Firebase profile.
                 val profile = UserProfileChangeRequest.Builder().setDisplayName(name.trim()).build()
                 firebaseUser.updateProfile(profile).addOnCompleteListener {
@@ -156,15 +174,23 @@ class AppViewModel : ViewModel() {
     }
 
     fun logOut() {
+        groupsListener?.remove()
+        groupsListener = null
         auth.signOut()
         currentUid = null
-        currentUser = SampleData.me
-        users[ME] = currentUser
+        currentUser = User(ME, "", "")
+        groups.clear()
+        users.clear()
+        requestedUsers.clear()
     }
 
-    /** Copies the Firebase user's details into the app's own [User] (keeping the local ME id). */
+    override fun onCleared() {
+        groupsListener?.remove()
+    }
+
+    /** Copies the Firebase user's details into the app's own [User]. */
     private fun applyFirebaseUser(firebaseUser: FirebaseUser) {
-        currentUid = firebaseUser.uid
+        startSession(firebaseUser.uid)
         val email = firebaseUser.email.orEmpty()
         val name = firebaseUser.displayName?.takeIf { it.isNotBlank() } ?: email.substringBefore("@")
         updateAccount(name, email)
@@ -197,8 +223,41 @@ class AppViewModel : ViewModel() {
     }
 
     private fun setAccount(name: String, email: String) {
-        currentUser = currentUser.copy(name = name, email = email)
-        users[ME] = currentUser
+        currentUser = User(myId, name, email)
+        users[myId] = currentUser
+    }
+
+    /** Starts the live Firestore data for this account. */
+    private fun startSession(uid: String) {
+        currentUid = uid
+        listenToGroups(uid)
+    }
+
+    private fun listenToGroups(uid: String) {
+        groupsListener?.remove()
+        groupsListener = db.collection("groups")
+            .whereArrayContains("memberIds", uid)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    feedback = "Couldn't load your groups. Please try again."
+                    return@addSnapshotListener
+                }
+                val loaded = snapshot?.documents.orEmpty()
+                    .mapNotNull { groupFromFirestore(it.id, it.data) }
+                    .sortedBy { it.name.lowercase() }
+                groups.clear()
+                groups.addAll(loaded)
+                loadUsers(loaded.flatMap { it.memberIds }.toSet())
+            }
+    }
+
+    /** Fetches the names of group members we haven't loaded yet (users/{uid}). */
+    private fun loadUsers(ids: Set<String>) {
+        ids.filter { it != myId && requestedUsers.add(it) }.forEach { id ->
+            db.collection("users").document(id).get()
+                .addOnSuccessListener { users[id] = userFromFirestore(id, it.data) }
+                .addOnFailureListener { requestedUsers.remove(id) } // try again on the next update
+        }
     }
 
     fun saveSettings(newSettings: Settings) {
@@ -207,30 +266,46 @@ class AppViewModel : ViewModel() {
     }
 
     // ---------- Groups (05, 08, 09, 12) ----------
+    // Each change is applied to the local list at once (so the next screen can show it), then written
+    // to Firestore. The groups listener then replaces the local copy with the stored one.
+
+    private fun groupDoc(id: String) = db.collection("groups").document(id)
+
+    private fun Task<*>.onFailure(message: String) = addOnFailureListener { feedback = message }
+
     fun createGroup(name: String, description: String): String {
-        val id = newId("g")
-        groups.add(Group(id, name.trim(), description.trim(), listOf(ME), adminId = ME))
+        val ref = db.collection("groups").document()
+        val group = Group(ref.id, name.trim(), description.trim(), listOf(myId), adminId = myId)
+        groups.add(group)
+        ref.set(group.toFirestore()).onFailure("Couldn't create the group. Please try again.")
         sync("New group")
-        return id
+        return group.id
     }
 
     fun updateGroup(id: String, name: String, description: String) {
         changeGroup(id) { it.copy(name = name.trim(), description = description.trim()) }
+        groupDoc(id).update(mapOf("name" to name.trim(), "description" to description.trim()))
+            .onFailure("Couldn't save the group changes. Please try again.")
         sync("Group changes")
     }
 
     fun removeMember(groupId: String, userId: String) {
         changeGroup(groupId) { it.copy(memberIds = it.memberIds - userId) }
+        groupDoc(groupId).update("memberIds", FieldValue.arrayRemove(userId))
+            .onFailure("Couldn't remove the member. Please try again.")
         sync("Member removal")
     }
 
     fun leaveGroup(groupId: String) {
         groups.removeAll { it.id == groupId }
+        groupDoc(groupId).update("memberIds", FieldValue.arrayRemove(myId))
+            .onFailure("Couldn't leave the group. Please try again.")
         sync("Leaving group")
     }
 
     fun deleteGroup(groupId: String) {
         groups.removeAll { it.id == groupId }
+        groupDoc(groupId).delete().onFailure("Couldn't delete the group. Please try again.")
         expenses.removeAll { it.groupId == groupId }
         payments.removeAll { it.groupId == groupId }
         sentInvites.removeAll { it.groupId == groupId }
@@ -251,7 +326,7 @@ class AppViewModel : ViewModel() {
     fun acceptInvite(inviteId: String) {
         val invite = invite(inviteId) ?: return
         val groupId = newId("g")
-        groups.add(Group(groupId, invite.groupName, invite.description, invite.memberIds + ME, adminId = invite.fromUserId))
+        groups.add(Group(groupId, invite.groupName, invite.description, invite.memberIds + myId, adminId = invite.fromUserId))
         invites.remove(invite)
         notifications.removeAll { it.inviteId == inviteId }
         notifications.add(
@@ -298,7 +373,7 @@ class AppViewModel : ViewModel() {
     fun netBalance(groupId: String, userId: String): Long =
         DebtCalculation.netBalance(userId, expensesIn(groupId), paymentsIn(groupId))
 
-    fun myNet(groupId: String): Long = netBalance(groupId, ME)
+    fun myNet(groupId: String): Long = netBalance(groupId, myId)
 
     /** Who should pay whom in this group – the transaction list. */
     fun debts(groupId: String): List<Debt> {
@@ -307,13 +382,13 @@ class AppViewModel : ViewModel() {
     }
 
     /** The most I can pay [toId] in this group: paying more than this is not allowed. */
-    fun outstanding(groupId: String, toId: String): Long = DebtCalculation.outstanding(debts(groupId), ME, toId)
+    fun outstanding(groupId: String, toId: String): Long = DebtCalculation.outstanding(debts(groupId), myId, toId)
 
     /** Records my payment to [toId]. Returns null (and records nothing) if it is zero or more than I owe. */
     fun recordPayment(groupId: String, toId: String, amount: Long): String? {
         if (!DebtCalculation.isValidPayment(amount, outstanding(groupId, toId))) return null
         val id = newId("p")
-        payments.add(Payment(id, groupId, ME, toId, amount, today()))
+        payments.add(Payment(id, groupId, myId, toId, amount, today()))
         sync("Payment")
         return id
     }

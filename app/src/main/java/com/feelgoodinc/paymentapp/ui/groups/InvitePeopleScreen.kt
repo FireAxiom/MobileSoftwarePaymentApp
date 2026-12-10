@@ -89,7 +89,7 @@ fun InvitePeopleScreen(
 @Composable
 fun InvitePeopleScreenPreview() {
     InvitePeopleScreen(
-        vm = AppViewModel(),
+        vm = AppViewModel.preview(),
         groupId = "g1",
         onBack = {},
         onDone = {},

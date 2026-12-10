@@ -46,7 +46,7 @@ fun CreateGroupScreen(
 @Composable
 fun CreateGroupScreenPreview() {
     CreateGroupScreen(
-        vm = AppViewModel(),
+        vm = AppViewModel.preview(),
         onCancel = {},
         onCreated = {},
     )

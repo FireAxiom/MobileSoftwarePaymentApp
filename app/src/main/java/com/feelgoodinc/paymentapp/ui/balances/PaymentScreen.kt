@@ -19,7 +19,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.feelgoodinc.paymentapp.data.AppViewModel
 import com.feelgoodinc.paymentapp.data.DebtCalculation
-import com.feelgoodinc.paymentapp.data.ME
 import com.feelgoodinc.paymentapp.data.money
 import com.feelgoodinc.paymentapp.data.parseCents
 import com.feelgoodinc.paymentapp.data.today
@@ -90,7 +89,7 @@ fun PaymentScreen(
 @Composable
 fun PaymentScreenPreview() {
     PaymentScreen(
-        vm = AppViewModel(),
+        vm = AppViewModel.preview(),
         groupId = "g1",
         toUserId = "",
         partial = false,  // change to either true or false

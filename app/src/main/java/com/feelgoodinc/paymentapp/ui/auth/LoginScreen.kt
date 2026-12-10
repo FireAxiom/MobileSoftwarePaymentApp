@@ -62,7 +62,7 @@ fun LoginScreen(
 @Composable
 fun LoginScreenPreview() {
     LoginScreen(
-        vm = AppViewModel(),
+        vm = AppViewModel.preview(),
         onBack = {},
         onLoggedIn = {},
         onSwitchToSignUp = {}

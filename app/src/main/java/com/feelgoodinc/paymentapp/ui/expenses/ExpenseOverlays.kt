@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.feelgoodinc.paymentapp.data.DebtCalculation
-import com.feelgoodinc.paymentapp.data.ME
 import com.feelgoodinc.paymentapp.data.User
 import com.feelgoodinc.paymentapp.data.money
 import com.feelgoodinc.paymentapp.data.parseCents
@@ -91,6 +90,7 @@ fun AmountOverlay(initial: Long, onDone: (Long) -> Unit, onDismiss: () -> Unit) 
 fun PayerOverlay(
     members: List<User>,
     selected: String,
+    myId: String,
     amount: Long,
     nameOf: (String) -> String,
     onDone: (String) -> Unit,
@@ -108,7 +108,7 @@ fun PayerOverlay(
             ) { choice = user.id }
             HorizontalDivider()
         }
-        val payer = if (choice == ME) "you" else nameOf(choice).substringBefore(" ")
+        val payer = if (choice == myId) "you" else nameOf(choice).substringBefore(" ")
         PrimaryButton("Done — paid by $payer") { onDone(choice) }
     }
 }

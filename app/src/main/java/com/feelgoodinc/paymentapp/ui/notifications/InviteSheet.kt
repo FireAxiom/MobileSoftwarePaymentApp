@@ -46,7 +46,7 @@ fun InviteSheet(vm: AppViewModel, invite: Invite, onClose: () -> Unit) {
 fun InviteSheetPreview() {
     MaterialTheme {
         InviteSheet(
-            vm = AppViewModel(),
+            vm = AppViewModel.preview(),
             invite = Invite(
                 id = "i1",
                 groupName = "Sunday hike",

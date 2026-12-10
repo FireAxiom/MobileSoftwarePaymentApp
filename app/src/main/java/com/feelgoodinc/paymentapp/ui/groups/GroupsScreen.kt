@@ -9,7 +9,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import com.feelgoodinc.paymentapp.data.AppViewModel
-import com.feelgoodinc.paymentapp.data.ME
 import com.feelgoodinc.paymentapp.data.balanceText
 import com.feelgoodinc.paymentapp.data.money
 import com.feelgoodinc.paymentapp.ui.components.AppScreen
@@ -56,8 +55,8 @@ fun GroupsScreen(
 /** "To Maya", or "Maya $32.00 · Leo $32.00" – who's behind the balance on the card. */
 private fun balanceDetail(vm: AppViewModel, groupId: String): String? {
     val debts = vm.debts(groupId)
-    val iOwe = debts.filter { it.fromId == ME }
-    val owedToMe = debts.filter { it.toId == ME }
+    val iOwe = debts.filter { it.fromId == vm.myId }
+    val owedToMe = debts.filter { it.toId == vm.myId }
     return when {
         iOwe.size == 1 -> "To ${vm.firstName(iOwe.first().toId)}"
         iOwe.isNotEmpty() -> "To " + iOwe.joinToString(" · ") { "${vm.firstName(it.toId)} ${money(it.amount)}" }
@@ -71,7 +70,7 @@ private fun balanceDetail(vm: AppViewModel, groupId: String): String? {
 @Composable
 fun GroupsScreenPreview() {
     GroupsScreen(
-        vm = AppViewModel(),
+        vm = AppViewModel.preview(),
         onOpenGroup = {},
         onCreateGroup = {},
     )

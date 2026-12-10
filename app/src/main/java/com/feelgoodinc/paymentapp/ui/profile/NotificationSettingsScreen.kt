@@ -52,7 +52,7 @@ fun NotificationSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
 @Composable
 fun NotificationSettingsScreenPreview() {
     NotificationSettingsScreen(
-        vm = AppViewModel(),
+        vm = AppViewModel.preview(),
         onBack = {},
     )
 }

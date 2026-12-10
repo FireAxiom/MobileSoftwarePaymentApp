@@ -92,7 +92,7 @@ private fun PickerRow(
 @Composable
 fun AppSettingsScreenPreview() {
     AppSettingsScreen(
-        vm = AppViewModel(),
+        vm = AppViewModel.preview(),
         onBack = {},
         onNotificationSettings = {},
     )
