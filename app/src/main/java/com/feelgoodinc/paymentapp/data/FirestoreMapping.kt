@@ -31,6 +31,30 @@ fun groupFromFirestore(id: String, data: Map<String, Any?>?): Group? {
     )
 }
 
+/** invites/{groupId}_{email}. The id is the document id, so it isn't stored as a field. */
+fun Invite.toFirestore(): Map<String, Any> = mapOf(
+    "groupId" to groupId,
+    "groupName" to groupName,
+    "description" to description,
+    "fromUserId" to fromUserId,
+    "email" to email,
+    "memberIds" to memberIds,
+)
+
+/** Returns null for a document that lacks a required field. */
+fun inviteFromFirestore(id: String, data: Map<String, Any?>?): Invite? {
+    if (data == null) return null
+    return Invite(
+        id = id,
+        groupId = data["groupId"] as? String ?: return null,
+        groupName = data["groupName"] as? String ?: return null,
+        description = data["description"] as? String ?: "",
+        fromUserId = data["fromUserId"] as? String ?: return null,
+        email = data["email"] as? String ?: return null,
+        memberIds = (data["memberIds"] as? List<*>)?.filterIsInstance<String>() ?: emptyList(),
+    )
+}
+
 /** users/{uid}. A missing document still gives a usable [User]. */
 fun userFromFirestore(id: String, data: Map<String, Any?>?): User = User(
     id = id,

@@ -1,7 +1,6 @@
 package com.feelgoodinc.paymentapp.data
 
 import com.feelgoodinc.paymentapp.data.NotificationType.ACTIVITY
-import com.feelgoodinc.paymentapp.data.NotificationType.INVITE
 
 /** Fake starting data, taken from the examples in the lo-fi wireframes. */
 object SampleData {
@@ -29,13 +28,22 @@ object SampleData {
     )
 
     val invites = listOf(
-        Invite("i1", "Sunday hike", "Join Maya and Sam to split the day's expenses.", "maya", listOf("maya", "sam")),
+        Invite(
+            id = "g3_alex.morgan@email.com",
+            groupId = "g3",
+            groupName = "Sunday hike",
+            description = "Join Maya and Sam to split the day's expenses.",
+            fromUserId = "maya",
+            email = "alex.morgan@email.com",
+            memberIds = listOf("maya", "sam"),
+        ),
     )
 
-    val sentInvites = listOf(SentInvite("si1", "g1", "sam.rivera@email.com"))
+    val sentInvites = listOf(
+        Invite("g1_sam.rivera@email.com", "g1", "Cabin weekend", "October trip to the lake", ME, "sam.rivera@email.com", listOf(ME, "maya", "leo")),
+    )
 
     val notifications = listOf(
-        AppNotification("n1", INVITE, "Maya invited you to Sunday hike", "Join Maya and Sam to split the day's expenses.", "Today", inviteId = "i1"),
         AppNotification("n2", ACTIVITY, "Maya added Cabin booking", "Cabin weekend · $180.00", "3 hours ago", groupId = "g1", expenseId = "e2"),
         AppNotification("n3", ACTIVITY, "Leo added Fuel", "Cabin weekend · $90.00", "Yesterday", groupId = "g1", expenseId = "e3"),
         AppNotification("n4", ACTIVITY, "You added Dinner", "Friday dinner · $96.00", "Earlier", groupId = "g2", expenseId = "e4"),

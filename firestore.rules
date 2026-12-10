@@ -10,6 +10,16 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // My login email, lowercased like the emails stored in invites.
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function memberOf(groupId) {
+      return signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds;
+    }
+
     // True if the write changes no fields other than [keys].
     function onlyChanges(keys) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
@@ -51,10 +61,37 @@ service cloud.firestore {
             && resource.data.memberIds.toSet().hasAll(request.resource.data.memberIds))
         // 09: a member who isn't the admin can leave (remove only themselves).
         || (isMember() && !isAdmin() && onlyChanges(['memberIds'])
-            && request.resource.data.memberIds == resource.data.memberIds.removeAll([request.auth.uid]));
+            && request.resource.data.memberIds == resource.data.memberIds.removeAll([request.auth.uid]))
+        // 10: someone invited to this group joins by adding only themselves.
+        || (signedIn() && !isMember() && onlyChanges(['memberIds'])
+            && request.resource.data.memberIds == resource.data.memberIds.concat([request.auth.uid])
+            && exists(/databases/$(database)/documents/invites/$(groupId + '_' + myEmail())));
 
       // 09 ADMIN ONLY: delete group.
       allow delete: if isAdmin();
+    }
+
+    // An email invitation, id "{groupId}_{email}" (12, 04, 10, 25).
+    match /invites/{inviteId} {
+      // The invited person, the sender, and the group's members can see it.
+      allow read: if signedIn()
+        && (resource.data.email == myEmail()
+            || resource.data.fromUserId == request.auth.uid
+            || memberOf(resource.data.groupId));
+
+      // 12: any member can send or resend; one document per group and email.
+      allow create, update: if memberOf(request.resource.data.groupId)
+        && request.resource.data.keys().hasOnly(['groupId', 'groupName', 'description', 'fromUserId', 'email', 'memberIds'])
+        && request.resource.data.fromUserId == request.auth.uid
+        && request.resource.data.email is string
+        && request.resource.data.email == request.resource.data.email.lower()
+        && inviteId == request.resource.data.groupId + '_' + request.resource.data.email;
+
+      // 10: accepted or declined by the invited person; also removed by members when the group is deleted.
+      allow delete: if signedIn()
+        && (resource.data.email == myEmail()
+            || resource.data.fromUserId == request.auth.uid
+            || memberOf(resource.data.groupId));
     }
   }
 }

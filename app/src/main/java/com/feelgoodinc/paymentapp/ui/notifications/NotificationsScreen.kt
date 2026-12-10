@@ -37,21 +37,19 @@ fun NotificationsScreen(
         title = "Notifications",
         offline = vm.offlineState(message = "Showing previously synced notifications."),
     ) {
-        if (vm.notifications.isEmpty()) Text("You're all caught up.")
+        if (vm.invites.isEmpty() && vm.notifications.isEmpty()) Text("You're all caught up.")
+        // Invitations come straight from Firestore, so they disappear once accepted or declined.
+        vm.invites.forEach { invite ->
+            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("${vm.firstName(invite.fromUserId)} invited you to ${invite.groupName}", style = MaterialTheme.typography.titleMedium)
+                    if (invite.description.isNotBlank()) Text(invite.description)
+                    SecondaryButton(text = "Review invitation", onClick = { openInviteId = invite.id })
+                }
+            }
+        }
         vm.notifications.forEach { n ->
             when (n.type) {
-                NotificationType.INVITE -> OutlinedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp))
-                    {
-                        Text(n.title, style = MaterialTheme.typography.titleMedium)
-                        Text(n.body)
-                        SecondaryButton(text = "Review invitation", onClick = { openInviteId = n.inviteId })
-                    }
-                }
-
                 NotificationType.ACTIVITY -> ClickableRow(
                     title = n.title,
                     subtitle = "${n.body} · ${n.time}",

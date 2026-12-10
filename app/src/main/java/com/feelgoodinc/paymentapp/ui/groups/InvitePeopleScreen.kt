@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,11 @@ fun InvitePeopleScreen(
     onBack: () -> Unit,
     onDone: () -> Unit,
 ) {
+    // Keep this group's pending invitations live while the screen is open.
+    DisposableEffect(groupId) {
+        val stop = vm.watchPendingInvites(groupId)
+        onDispose { stop() }
+    }
     val group = vm.group(groupId)
     if (group == null) {
         MissingScreen(onBack)
@@ -55,7 +61,11 @@ fun InvitePeopleScreen(
         Text(group.name, style = MaterialTheme.typography.titleMedium)
         Text("Invite by email, or share a group invitation link.")
         AppTextField(email, { email = it }, "Email address", keyboardType = KeyboardType.Email)
-        PrimaryButton("Send invitation", enabled = "@" in email) {
+        val error = if (email.isBlank()) null else vm.inviteError(groupId, email)
+        if (error != null) {
+            Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        PrimaryButton("Send invitation", enabled = email.isNotBlank() && error == null) {
             vm.sendInvite(groupId, email)
             email = ""
         }
@@ -67,14 +77,17 @@ fun InvitePeopleScreen(
         }
 
         SectionTitle("Pending invitations")
-        val pending = vm.sentInvitesFor(groupId)
+        val pending = vm.pendingInvites.filter { it.groupId == groupId }
         if (pending.isEmpty()) Text("No pending invitations.")
         pending.forEach { invite ->
             ClickableRow(
                 title = invite.email,
-                subtitle = "Pending",
+                subtitle = "Pending · invited by ${vm.firstName(invite.fromUserId)}",
                 trailingContent = {
-                    TextButton(onClick = { resent = resent + invite.id }) {
+                    TextButton(onClick = {
+                        vm.sendInvite(groupId, invite.email)
+                        resent = resent + invite.id
+                    }) {
                         Text(if (invite.id in resent) "Sent" else "Resend")
                     }
                 },
