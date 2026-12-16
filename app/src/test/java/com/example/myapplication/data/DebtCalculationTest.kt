@@ -1,4 +1,4 @@
-package com.example.myapplication.data
+package com.feelgoodinc.paymentapp.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
