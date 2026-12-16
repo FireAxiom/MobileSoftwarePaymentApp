@@ -53,6 +53,8 @@ fun AppNavHost(vm: AppViewModel = viewModel()) {
         vm.feedbackShown()
         snackbarHostState.showSnackbar(message)
     }
+    // Firebase remembers the signed-in user between restarts: skip the login screens if so.
+    val startDestination = remember { if (vm.restoreSession()) Routes.MAIN else Routes.AUTH }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -64,7 +66,7 @@ fun AppNavHost(vm: AppViewModel = viewModel()) {
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = Routes.AUTH,
+            startDestination = startDestination,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             authGraph(navController, vm)
