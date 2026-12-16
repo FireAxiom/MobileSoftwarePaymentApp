@@ -71,6 +71,9 @@ fun GroupScreen(
         } else {
             Placeholder("Group cover", 100.dp)
         }
+        Text("${group.memberIds.size} members · ${group.memberIds.joinToString { vm.firstName(it) }}")
+        if (group.description.isNotBlank()) Text(group.description, style = MaterialTheme.typography.bodySmall)
+
         OutlinedCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val myNet = vm.myNet(groupId)
