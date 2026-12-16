@@ -64,7 +64,7 @@ class RequestQueueTest {
     // ---------- Whole flow through AppViewModel (offline toggle = fault injection) ----------
 
     private fun addLunch(vm: AppViewModel) =
-        vm.addExpense("g1", "Lunch", 3000, ME, listOf(ME, "maya"), note = "", hasReceipt = false)
+        vm.addExpense("g1", "Lunch", 3000, ME, listOf(ME, "maya"), note = "", receiptUri = null)
 
     @Test
     fun online_change_isSentAtOnce_andShowsSuccess() {
