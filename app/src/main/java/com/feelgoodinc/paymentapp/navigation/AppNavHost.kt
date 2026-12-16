@@ -22,6 +22,8 @@ import androidx.navigation.compose.rememberNavController
 import com.feelgoodinc.paymentapp.data.AppViewModel
 import com.feelgoodinc.paymentapp.ui.components.BottomBar
 import com.feelgoodinc.paymentapp.ui.components.Tab
+import androidx.compose.ui.platform.LocalContext
+import com.feelgoodinc.paymentapp.data.SettingsStore
 
 /**
  * The whole app shell:
@@ -31,6 +33,9 @@ import com.feelgoodinc.paymentapp.ui.components.Tab
 @Composable
 fun AppNavHost(vm: AppViewModel = viewModel()) {
     val navController = rememberNavController()
+    // Load saved settings on startup (and save changes from now on).
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { vm.useSettingsStore(SettingsStore(context.applicationContext)) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
 
