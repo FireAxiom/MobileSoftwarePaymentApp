@@ -82,7 +82,7 @@ class SyncTrackerTest {
     // ---------- AppViewModel feedback (no Firebase: no session, changes stay local) ----------
 
     private fun addLunch(vm: AppViewModel) =
-        vm.addExpense("g1", "Lunch", 3000, ME, listOf(ME, "maya"), note = "", hasReceipt = false)
+        vm.addExpense("g1", "Lunch", 3000, ME, listOf(ME, "maya"), note = "", receiptUri = null)
 
     @Test
     fun online_change_showsSaved() {

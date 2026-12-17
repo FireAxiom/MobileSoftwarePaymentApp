@@ -59,16 +59,16 @@ fun inviteFromFirestore(id: String, data: Map<String, Any?>?): Invite? {
 }
 
 /** groups/{groupId}/expenses/{expenseId}. The ids come from the path, so they aren't stored. */
-fun Expense.toFirestore(): Map<String, Any> = mapOf(
-    "description" to description,
-    "amount" to amount,
-    "paidById" to paidById,
-    "splitBetween" to splitBetween,
-    "note" to note,
-    "hasReceipt" to hasReceipt,
-    "date" to date,
-    "createdAt" to createdAt,
-)
+fun Expense.toFirestore(): Map<String, Any> = buildMap {
+    put("description", description)
+    put("amount", amount)
+    put("paidById", paidById)
+    put("splitBetween", splitBetween)
+    put("note", note)
+    receiptUri?.let { put("receiptUri", it) } // only stored when a receipt is attached
+    put("date", date)
+    put("createdAt", createdAt)
+}
 
 /** Returns null for a document that lacks a required field. */
 fun expenseFromFirestore(id: String, groupId: String, data: Map<String, Any?>?): Expense? {
@@ -81,7 +81,7 @@ fun expenseFromFirestore(id: String, groupId: String, data: Map<String, Any?>?):
         paidById = data["paidById"] as? String ?: return null,
         splitBetween = (data["splitBetween"] as? List<*>)?.filterIsInstance<String>() ?: return null,
         note = data["note"] as? String ?: "",
-        hasReceipt = data["hasReceipt"] as? Boolean ?: false,
+        receiptUri = data["receiptUri"] as? String,
         date = data["date"] as? String ?: "",
         createdAt = (data["createdAt"] as? Number)?.toLong() ?: 0L,
     )

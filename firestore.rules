@@ -103,7 +103,9 @@ service cloud.firestore {
         function validExpense() {
           let e = request.resource.data;
           let members = groupData(groupId).memberIds;
-          return e.keys().hasOnly(['description', 'amount', 'paidById', 'splitBetween', 'note', 'hasReceipt', 'date', 'createdAt'])
+          // hasReceipt is only written by older versions of the app.
+          return e.keys().hasOnly(['description', 'amount', 'paidById', 'splitBetween', 'note', 'receiptUri', 'hasReceipt', 'date', 'createdAt'])
+            && (!('receiptUri' in e) || e.receiptUri is string)
             && e.description is string && e.description.size() > 0
             && validAmount(e.amount)
             && e.paidById in members

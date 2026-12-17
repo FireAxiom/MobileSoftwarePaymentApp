@@ -52,7 +52,7 @@ class FirestoreMappingTest {
 
     private val expense = Expense(
         id = "e1", groupId = "g1", description = "Groceries", amount = 9000, paidById = "uidA",
-        splitBetween = listOf("uidA", "uidB"), note = "Food", hasReceipt = true, date = "Oct 16, 2026", createdAt = 1_700_000_000_000,
+        splitBetween = listOf("uidA", "uidB"), note = "Food", receiptUri = "file:///images/receipt.jpg", date = "Oct 16, 2026", createdAt = 1_700_000_000_000,
     )
     private val payment = Payment("p1", "g1", fromId = "uidB", toId = "uidA", amount = 4500, date = "Oct 30, 2026", createdAt = 1_700_000_100_000)
 
