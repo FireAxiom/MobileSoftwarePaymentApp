@@ -161,7 +161,10 @@ fun NavGraphBuilder.mainGraph(nav: NavController, vm: AppViewModel) {
                 vm = vm,
                 onAppSettings = { nav.navigate(Routes.APP_SETTINGS) },
                 onAccountSettings = { nav.navigate(Routes.ACCOUNT_SETTINGS) },
-                onLogOut = { nav.logOut() },
+                onLogOut = {
+                    vm.logOut()
+                    nav.logOut()
+                },
             )
         }
 

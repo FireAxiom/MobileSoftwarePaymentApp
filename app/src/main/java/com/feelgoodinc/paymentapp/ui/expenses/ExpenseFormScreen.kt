@@ -53,7 +53,7 @@ fun ExpenseFormScreen(
     var paidBy by rememberSaveable { mutableStateOf(existing?.paidById ?: vm.myId) }
     var splitBetween by remember { mutableStateOf(existing?.splitBetween ?: group.memberIds) }
     var note by rememberSaveable { mutableStateOf(existing?.note ?: "") }
-    var hasReceipt by rememberSaveable { mutableStateOf(existing?.hasReceipt ?: false) }
+    var receiptUri by rememberSaveable { mutableStateOf(existing?.receiptUri) }
     var overlay by remember { mutableStateOf<Overlay?>(null) }
 
     val canSave = description.isNotBlank() && amount > 0 && splitBetween.isNotEmpty()
@@ -82,14 +82,14 @@ fun ExpenseFormScreen(
         ClickableRow(
             title = "Split equally · ${splitBetween.size} people",
             subtitle = splitSummary(splitBetween.map { vm.firstName(it) }) +
-                if (splitBetween.isNotEmpty()) " · ${perPersonText(amount, splitBetween.size)}" else "",
+                    if (splitBetween.isNotEmpty()) " · ${perPersonText(amount, splitBetween.size)}" else "",
             trailing = "Change ›",
         ) { overlay = Overlay.SPLIT }
         HorizontalDivider()
         ClickableRow(
             title = "Receipt (optional)",
-            subtitle = if (hasReceipt) "receipt.jpg · attached" else "No receipt attached",
-            trailing = if (hasReceipt) "View ›" else "Add ›",
+            subtitle = if (receiptUri != null) "Photo attached" else "No receipt attached",
+            trailing = if (receiptUri != null) "View ›" else "Add ›",
         ) { overlay = Overlay.RECEIPT }
         HorizontalDivider()
         AppTextField(note, { note = it }, "Note (optional)", singleLine = false)
@@ -103,12 +103,12 @@ fun ExpenseFormScreen(
                         paidById = paidBy,
                         splitBetween = splitBetween,
                         note = note.trim(),
-                        hasReceipt = hasReceipt,
+                        receiptUri = receiptUri,
                     ),
                 )
                 onSaved(existing.id)
             } else {
-                onSaved(vm.addExpense(group.id, description.trim(), amount, paidBy, splitBetween, note.trim(), hasReceipt))
+                onSaved(vm.addExpense(group.id, description.trim(), amount, paidBy, splitBetween, note.trim(), receiptUri))
             }
         }
     }
@@ -118,7 +118,7 @@ fun ExpenseFormScreen(
         Overlay.AMOUNT -> AmountOverlay(amount, onDone = { amount = it; overlay = null }, onDismiss = { overlay = null })
         Overlay.PAYER -> PayerOverlay(members, paidBy, vm.myId, amount, { vm.fullName(it) }, onDone = { paidBy = it; overlay = null }, onDismiss = { overlay = null })
         Overlay.SPLIT -> SplitOverlay(members, splitBetween, amount, { vm.fullName(it) }, onDone = { splitBetween = it; overlay = null }, onDismiss = { overlay = null })
-        Overlay.RECEIPT -> ReceiptOverlay(hasReceipt, onDone = { hasReceipt = it; overlay = null }, onDismiss = { overlay = null })
+        Overlay.RECEIPT -> ReceiptOverlay(receiptUri, onDone = { receiptUri = it; overlay = null }, onDismiss = { overlay = null })
         null -> Unit
     }
 }

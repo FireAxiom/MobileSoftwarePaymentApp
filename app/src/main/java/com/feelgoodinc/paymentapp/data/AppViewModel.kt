@@ -24,6 +24,8 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import kotlin.math.abs
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -87,16 +89,6 @@ class AppViewModel : ViewModel() {
     /** One-off feedback message shown as a snackbar (NFR-05, 06). Cleared once shown. */
     var feedback by mutableStateOf<String?>(null)
         private set
-
-    var isLoadingGroups by mutableStateOf(false)
-        private set
-    var isSlowGroupsConnection by mutableStateOf(false)
-        private set
-    var groupsError by mutableStateOf<String?>(null)
-        private set
-
-    private var slowGroupsJob: Job? = null
-    private var currentUidForGroups: String? = null
 
     private var nextId = 100
     private fun newId(prefix: String) = "$prefix${nextId++}"
@@ -205,10 +197,6 @@ class AppViewModel : ViewModel() {
         stopListening()
         auth.signOut()
         currentUid = null
-        currentUidForGroups = null
-        isLoadingGroups = false
-        isSlowGroupsConnection = false
-        groupsError = null
         currentUser = User(ME, "", "")
         groups.clear()
         invites.clear()
@@ -264,16 +252,14 @@ class AppViewModel : ViewModel() {
     private val invitesRef get() = db.collection("invites")
 
     /** Starts the live Firestore data for this account. */
-    private var groupsListener: ListenerRegistration? = null
-
     private fun startSession(uid: String, email: String) {
         stopListening()
         currentUid = uid
-        currentUidForGroups = uid
-        beginGroupsLoad()
-
-        groupsListener = listenGroups(uid)
-        sessionListeners += groupsListener!!
+        sessionListeners += listen(db.collection("groups").whereArrayContains("memberIds", uid), "Couldn't load your groups.") { docs ->
+            val loaded = docs.mapNotNull { groupFromFirestore(it.id, it.data) }.sortedBy { it.name.lowercase() }
+            groups.replaceWith(loaded)
+            loadUsers(loaded.flatMap { it.memberIds })
+        }
         sessionListeners += listen(invitesRef.whereEqualTo("email", normalizeEmail(email)), "Couldn't load your invitations.") { docs ->
             val loaded = docs.mapNotNull { inviteFromFirestore(it.id, it.data) }
             invites.replaceWith(loaded)
@@ -284,52 +270,7 @@ class AppViewModel : ViewModel() {
         }
     }
 
-    private fun beginGroupsLoad() {
-        slowGroupsJob?.cancel()
-        isLoadingGroups = true
-        isSlowGroupsConnection = false
-        groupsError = null
-        slowGroupsJob = viewModelScope.launch {
-            delay(2_000L)
-            if (isLoadingGroups && groupsError == null) {
-                isSlowGroupsConnection = true
-            }
-        }
-    }
-
-    private fun listenGroups(uid: String): ListenerRegistration =
-        db.collection("groups")
-            .whereArrayContains("memberIds", uid)
-            .addSnapshotListener { snapshot, e ->
-                slowGroupsJob?.cancel()
-                if (e != null) {
-                    isLoadingGroups = false
-                    isSlowGroupsConnection = false
-                    groupsError = "We couldn't load your groups."
-                    return@addSnapshotListener
-                }
-                isLoadingGroups = false
-                isSlowGroupsConnection = false
-                groupsError = null
-                val docs = snapshot?.documents.orEmpty()
-                val loaded = docs.mapNotNull { groupFromFirestore(it.id, it.data) }.sortedBy { it.name.lowercase() }
-                groups.replaceWith(loaded)
-                loadUsers(loaded.flatMap { it.memberIds })
-            }
-
-    fun retryLoadGroups() {
-        val uid = currentUid ?: currentUidForGroups ?: return
-        beginGroupsLoad()
-        groupsListener?.let { old ->
-            old.remove()
-            sessionListeners.remove(old)
-        }
-        groupsListener = listenGroups(uid).also { sessionListeners += it }
-    }
-
     private fun stopListening() {
-        slowGroupsJob?.cancel()
-        slowGroupsJob = null
         sessionListeners.forEach { it.remove() }
         sessionListeners.clear()
     }
