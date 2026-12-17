@@ -22,13 +22,6 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
-import kotlin.math.abs
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.launch
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * The app's single source of data. Screens read the lists below and call the functions to
@@ -439,10 +432,10 @@ class AppViewModel : ViewModel() {
         paidById: String,
         splitBetween: List<String>,
         note: String,
-        hasReceipt: Boolean,
+        receiptUri: String?,
     ): String {
         val id = newId("e")
-        expenses.add(Expense(id, groupId, description, amount, paidById, splitBetween, note, hasReceipt, today()))
+        expenses.add(Expense(id, groupId, description, amount, paidById, splitBetween, note, receiptUri, today()))
         sync("Expense")
         return id
     }
