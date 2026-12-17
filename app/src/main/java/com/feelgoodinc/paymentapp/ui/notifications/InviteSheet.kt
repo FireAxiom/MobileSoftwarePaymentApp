@@ -22,7 +22,7 @@ import com.feelgoodinc.paymentapp.ui.components.offlineState
 @Composable
 fun InviteSheet(vm: AppViewModel, invite: Invite, onClose: () -> Unit) {
     OverlaySheet(title = "Group invitation", onDismiss = onClose) {
-        vm.offlineState("Offline · Response pending", "Your response is kept on this device. Will retry when online.")
+        vm.offlineState("Offline · Response pending", "Your response is kept on this device.")
             ?.let { OfflineBanner(it) }
         Placeholder("Group cover", 100.dp)
         Text(invite.groupName, style = MaterialTheme.typography.titleLarge)

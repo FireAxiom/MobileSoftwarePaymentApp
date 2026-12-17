@@ -63,7 +63,7 @@ fun EditGroupScreen(
         onAction = onBack,
         offline = vm.offlineState(
             "Offline · Changes pending",
-            "Kept on this device. Will retry when online. Connect to remove members or delete the group.",
+            "Changes are kept on this device when you save. Connect to remove members or delete the group.",
         ),
     ) {
         AppTextField(name, { name = it }, "Group name")

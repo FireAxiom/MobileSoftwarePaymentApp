@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,31 +34,45 @@ fun SignUpScreen(
     var password by rememberSaveable { mutableStateOf("") }
     var agreed by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
+    // Create account was tapped offline: it is sent as soon as the connection is back.
+    var waitingToRetry by rememberSaveable { mutableStateOf(false) }
+
+    fun submit() {
+        error = null
+        when {
+            name.isBlank() || email.isBlank() || password.isBlank() -> error = "Please fill in all fields."
+            password.length < 8 -> error = "Use at least 8 characters for your password."
+            !vm.isOnline -> waitingToRetry = true
+            !vm.isAuthLoading -> vm.signUp(name, email, password) { signUpError ->
+                if (signUpError == null) onSignedUp() else error = signUpError
+            }
+        }
+    }
+
+    LaunchedEffect(vm.isOnline) {
+        if (vm.isOnline && waitingToRetry) {
+            waitingToRetry = false
+            submit()
+        }
+    }
 
     AppScreen(
         title = "Create Account",
         onBack = onBack,
-        offline = vm.offlineState("Offline · Sign-up pending", "Account not created yet. Will retry when online.", lastSynced = "Not yet"),
+        offline = vm.offlineState(
+            title = if (waitingToRetry) "Offline · Sign-up pending" else "Offline",
+            message = if (waitingToRetry) "Your account will be created when the connection is back." else "Account not created yet. Tap Create account to send it when you're back online.",
+            lastSynced = "Not yet",
+        ),
     ) {
         Text("A simpler way to share expenses.")
-        AppTextField(name, { name = it }, "Full name")
-        AppTextField(email, { email = it }, "Email", keyboardType = KeyboardType.Email)
-        AppTextField(password, { password = it }, "Password", keyboardType = KeyboardType.Password, isPassword = true)
+        AppTextField(name, { name = it; waitingToRetry = false }, "Full name")
+        AppTextField(email, { email = it; waitingToRetry = false }, "Email", keyboardType = KeyboardType.Email)
+        AppTextField(password, { password = it; waitingToRetry = false }, "Password", keyboardType = KeyboardType.Password, isPassword = true)
         Text("Use at least 8 characters.", style = MaterialTheme.typography.bodySmall)
-        CheckboxRow("I agree to the Terms and Privacy Policy", agreed) { agreed = it }
+        CheckboxRow("I agree to the Terms and Privacy Policy", agreed) { agreed = it; waitingToRetry = false }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        PrimaryButton("Create account", enabled = agreed) {
-            when {
-                !vm.isOnline -> error = "You're offline. Try again when you're connected."
-                password.length < 8 -> error = "Use at least 8 characters for your password."
-                !vm.isAuthLoading -> {
-                    error = null
-                    vm.signUp(name, email, password) { signUpError ->
-                        if (signUpError == null) onSignedUp() else error = signUpError
-                    }
-                }
-            }
-        }
+        PrimaryButton("Create account", enabled = agreed) { submit() }
         SecondaryButton(
             onClick = onSwitchToLogIn,
             text = "Already a member? Log in",

@@ -36,7 +36,7 @@ fun AccountSettingsScreen(
     AppScreen(
         title = "Account settings",
         onBack = onBack,
-        offline = vm.offlineState("Offline · Changes pending", "Kept on this device. Will retry when online."),
+        offline = vm.offlineState("Offline · Changes pending", "Changes are kept on this device when you save."),
     ) {
         AppTextField(name, { name = it }, "Full name")
         AppTextField(email, { email = it }, "Email address", keyboardType = KeyboardType.Email)

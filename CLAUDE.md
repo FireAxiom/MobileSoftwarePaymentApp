@@ -25,7 +25,7 @@ MainActivity → AppNavHost (Scaffold + BottomBar + NavHost)
 | Package | Responsibility |
 |---|---|
 | `navigation/` | `Routes.kt` (all routes + builders), graphs, nav helpers. **Only place that calls `navigate`/`popBackStack`.** |
-| `data/` | Models, `AppViewModel` (single state holder, currently an in-memory fake backend), formatting helpers. |
+| `data/` | Models, `AppViewModel` (single state holder, backed by Firebase Auth and Firestore), Firestore mapping, balance math, `NetworkMonitor`/`SyncTracker` (offline), formatting helpers. |
 | `ui/<feature>/` | One file per screen. Screens are `@Composable` functions taking `vm` + callbacks. |
 | `ui/components/` | Reusable UI (`AppScreen`, `BottomBar`, `OfflineBanner`, `OverlaySheet`, buttons, rows, fields). |
 | `ui/theme/` | Colors, typography. |
@@ -49,7 +49,7 @@ A change is done when:
 1. It matches the wireframe and the navigation model, including back/return behavior.
 2. `./gradlew assembleDebug` succeeds with no new warnings, and `./gradlew lint` reports no new issues.
 3. Tests pass (`./gradlew test`). New logic in `data/` (e.g. balance calculations) has unit tests.
-4. The affected flow was clicked through on an emulator, including the Back button and offline mode (App settings → Simulate offline mode) where relevant.
+4. The affected flow was clicked through on an emulator, including the Back button and offline mode (turn off Wi-Fi and mobile data, or use airplane mode) where relevant.
 5. Edge cases are handled: empty states, invalid input disabled or explained, deleted/missing items fall back to `MissingScreen`.
 6. There is no leftover debug code (`Log.d`, TODO hacks), and `README.md` is updated if structure or setup changed.
 7. It has been reviewed by at least one other group member before merging to `main`.

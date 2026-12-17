@@ -34,7 +34,12 @@ fun perPersonText(amount: Long, people: Int): String {
 
 fun today(): String = SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date())
 
-fun timeNow(): String = SimpleDateFormat("h:mm a", Locale.US).format(Date())
+/** "9:38 AM" if [time] is on the same day as [now], otherwise "Dec 15, 9:38 AM". */
+fun syncTime(time: Long, now: Long = System.currentTimeMillis()): String {
+    val day = SimpleDateFormat("yyyyMMdd", Locale.US)
+    val sameDay = day.format(Date(time)) == day.format(Date(now))
+    return SimpleDateFormat(if (sameDay) "h:mm a" else "MMM d, h:mm a", Locale.US).format(Date(time))
+}
 
 /** "You owe $30.00" / "You are owed $64.00" / "Settled up" */
 fun balanceText(net: Long): String = when {

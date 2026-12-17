@@ -56,7 +56,7 @@ fun InvitePeopleScreen(
     AppScreen(
         title = "Invite people",
         onBack = onBack,
-        offline = vm.offlineState("Offline · Invite pending", "Invites are kept on this device. Will send when online."),
+        offline = vm.offlineState("Offline · Invite pending", "Invites are kept on this device until they can be sent."),
     ) {
         Text(group.name, style = MaterialTheme.typography.titleMedium)
         Text("Invite by email, or share a group invitation link.")

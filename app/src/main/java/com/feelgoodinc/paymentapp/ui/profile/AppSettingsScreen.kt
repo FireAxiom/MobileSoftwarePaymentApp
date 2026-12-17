@@ -18,7 +18,6 @@ import com.feelgoodinc.paymentapp.ui.components.AppScreen
 import com.feelgoodinc.paymentapp.ui.components.ClickableRow
 import com.feelgoodinc.paymentapp.ui.components.PrimaryButton
 import com.feelgoodinc.paymentapp.ui.components.SectionTitle
-import com.feelgoodinc.paymentapp.ui.components.SwitchRow
 
 private val currencies = listOf("USD", "EUR", "DKK")
 private val languages = listOf("English", "Dansk")
@@ -41,13 +40,6 @@ fun AppSettingsScreen(
         PickerRow("Language", value = language, options = languages) { language = it }
         PickerRow("Date format", value = dateFormat, options = dateFormats) { dateFormat = it }
         ClickableRow("Notification settings", "Push and email preferences", "›", onClick = onNotificationSettings)
-
-        SectionTitle("Developer")
-        SwitchRow(
-            title = "Simulate offline mode",
-            checked = !vm.isOnline,
-            subtitle = "Shows the offline banners. Turning it off adds a \"Sync succeeded\" notification.",
-        ) { offline -> vm.setConnection(online = !offline) }
 
         SectionTitle("About")
         ClickableRow("Help & support", trailing = "›")

@@ -30,7 +30,7 @@ fun CreateGroupScreen(
         onBack = onCancel,
         actionText = "Cancel",
         onAction = onCancel,
-        offline = vm.offlineState("Offline · Group creation pending", "Draft kept on this device. Will retry when online."),
+        offline = vm.offlineState("Offline · Group creation pending", "The group is kept on this device when you create it."),
     ) {
         Placeholder("+ Add group image (optional)", 100.dp)
         AppTextField(name, { name = it }, "Group name")

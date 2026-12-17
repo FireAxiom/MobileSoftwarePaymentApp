@@ -65,7 +65,7 @@ fun ExpenseFormScreen(
         onAction = onCancel,
         offline = vm.offlineState(
             if (isEdit) "Offline · Changes pending" else "Offline · Expense pending",
-            "Changes kept on this device. Will retry when online.",
+            "Changes are kept on this device when you save.",
         ),
     ) {
         Text("${group.name.uppercase()} · ${vm.settings.currency}", style = MaterialTheme.typography.labelMedium)
