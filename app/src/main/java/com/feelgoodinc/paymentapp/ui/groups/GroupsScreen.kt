@@ -51,10 +51,10 @@ fun GroupsScreen(
     vm: AppViewModel,
     onOpenGroup: (groupId: String) -> Unit,
     onCreateGroup: () -> Unit,
-    isLoadingGroups: Boolean = vm.isLoadingGroups,
-    isSlowConnection: Boolean = vm.isSlowGroupsConnection,
-    groupsError: String? = vm.groupsError,
-    onRetryLoadGroups: () -> Unit = vm::retryLoadGroups,
+    isLoadingGroups: Boolean = false,
+    isSlowConnection: Boolean = false,
+    groupsError: String? = null,
+    onRetryLoadGroups: () -> Unit = { vm.restoreSession() },
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val shown = vm.groups.filter { it.name.contains(query.trim(), ignoreCase = true) }
