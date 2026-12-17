@@ -23,6 +23,8 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import kotlin.math.abs
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 
 /**
  * The app's single source of data. Screens read the lists below and call the functions to
@@ -293,8 +295,19 @@ class AppViewModel : ViewModel() {
         }
     }
 
+    /** Saves settings on this device. Set once from AppNavHost; stays null in previews. */
+    private var settingsStore: SettingsStore? = null
+
+    /** Loads the saved settings and saves future changes. */
+    fun useSettingsStore(store: SettingsStore) {
+        if (settingsStore != null) return
+        settingsStore = store
+        viewModelScope.launch { settings = store.load() }
+    }
+
     fun saveSettings(newSettings: Settings) {
         settings = newSettings
+        settingsStore?.let { store -> viewModelScope.launch { store.save(newSettings) } }
         sync("Settings")
     }
 
