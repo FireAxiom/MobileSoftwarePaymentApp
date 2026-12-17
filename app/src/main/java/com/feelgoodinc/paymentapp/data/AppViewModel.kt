@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.google.android.gms.tasks.Task
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuth
@@ -22,6 +23,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.launch
 
 /**
  * The app's single source of data. Screens read the lists below and call the functions to
@@ -292,8 +294,19 @@ class AppViewModel : ViewModel() {
         }
     }
 
+    /** Saves settings on this device. Set once from AppNavHost; stays null in previews. */
+    private var settingsStore: SettingsStore? = null
+
+    /** Loads the saved settings and saves future changes. */
+    fun useSettingsStore(store: SettingsStore) {
+        if (settingsStore != null) return
+        settingsStore = store
+        viewModelScope.launch { settings = store.load() }
+    }
+
     fun saveSettings(newSettings: Settings) {
         settings = newSettings
+        settingsStore?.let { store -> viewModelScope.launch { store.save(newSettings) } }
         sync("Settings")
     }
 
@@ -305,9 +318,9 @@ class AppViewModel : ViewModel() {
 
     private fun Task<*>.onFailure(message: String) = addOnFailureListener { feedback = message }
 
-    fun createGroup(name: String, description: String): String {
+    fun createGroup(name: String, description: String, imageUri: String? = null): String {
         val ref = db.collection("groups").document()
-        val group = Group(ref.id, name.trim(), description.trim(), listOf(myId), adminId = myId)
+        val group = Group(ref.id, name.trim(), description.trim(), listOf(myId), adminId = myId, imageUri = imageUri)
         groups.add(group)
         ref.set(group.toFirestore()).onFailure("Couldn't create the group. Please try again.")
         sync("New group")
