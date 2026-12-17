@@ -94,7 +94,7 @@ app/src/main/java/com/feelgoodinc/paymentapp/
 - **Screens don't navigate by themselves.** A screen only says *"Save was clicked"*
   (`onSaved = ...`). `MainGraph.kt` decides where that goes. To change the flow, edit
   `MainGraph.kt` and leave the screens alone.
-- **Pop-ups aren't screens.** 10 (invite) and 14–17 (amount, payer, split, receipt) are
+- **Pop-ups aren't screens.** 10 (invite), 14–17 (amount, payer, split, receipt) and Manage invites are
   bottom sheets. A variable decides whether they are open, so they have no routes.
 - **"Return → 07" means going back, not forward.** We pop the history back to the
   group (`backToGroup`) so the group screen doesn't get stacked twice.
@@ -139,6 +139,7 @@ app/src/main/java/com/feelgoodinc/paymentapp/
 - Saving app settings and "Sync succeeded" notifications between app restarts.
 - Push notifications: notifications only show inside the app.
 - A working invitation link (invites are sent by email address, inside the app).
+- Deleting an account: "Delete account" only logs you out. The login, profile and group memberships are kept.
 - Real camera and receipt images.
 - Loading and error states for 05 (last row of the wireframes).
 - Uneven splits.

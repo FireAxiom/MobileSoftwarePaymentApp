@@ -175,7 +175,14 @@ fun NavGraphBuilder.mainGraph(nav: NavController, vm: AppViewModel) {
         }
 
         composable(Routes.ACCOUNT_SETTINGS) {
-            AccountSettingsScreen(vm, onBack = back, onAccountDeleted = { nav.logOut() })
+            AccountSettingsScreen(
+                vm = vm,
+                onBack = back,
+                onAccountDeleted = {
+                    vm.logOut()
+                    nav.logOut()
+                },
+            )
         }
     }
 }
