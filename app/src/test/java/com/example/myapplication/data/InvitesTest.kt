@@ -1,7 +1,9 @@
 package com.feelgoodinc.paymentapp.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InvitesTest {
@@ -18,6 +20,13 @@ class InvitesTest {
     fun inviteId_isSameForDifferentlyTypedEmail() {
         assertEquals("g1_maya@email.com", inviteId("g1", "Maya@Email.com "))
         assertEquals(inviteId("g1", "maya@email.com"), inviteId("g1", " MAYA@email.com"))
+    }
+
+    @Test
+    fun isValidEmail_acceptsSpacesAround_butNotBlankOrIncomplete() {
+        assertTrue(isValidEmail(" Maya@Email.com "))
+        assertFalse(isValidEmail(""))
+        assertFalse(isValidEmail("maya@email"))
     }
 
     @Test

@@ -130,6 +130,8 @@ app/src/main/java/com/feelgoodinc/paymentapp/
 - "Settle balances before deleting account".
 - Remind member bell.
 - Login and sign-up with Firebase Auth.
+- Forgot password: Firebase emails a reset link.
+- Manage invites: a pop-up on Profile to resend or cancel invites you sent.
 - Groups, email invites, expenses, payments and notifications in Firestore, with security rules.
 - Offline mode: cached data, automatic retry and a "Sync succeeded" notification.
 
@@ -138,7 +140,6 @@ app/src/main/java/com/feelgoodinc/paymentapp/
 - Push notifications: notifications only show inside the app.
 - A working invitation link (invites are sent by email address, inside the app).
 - Real camera and receipt images.
-- Forgot password and Manage invites. These have no screens in the model.
 - Loading and error states for 05 (last row of the wireframes).
 - Uneven splits.
 

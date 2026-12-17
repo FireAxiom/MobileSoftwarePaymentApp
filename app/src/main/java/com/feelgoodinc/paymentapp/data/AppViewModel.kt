@@ -225,6 +225,20 @@ class AppViewModel : ViewModel() {
             }
     }
 
+    /**
+     * 02 · Forgot password: Firebase emails a link to a web page where a new password is chosen.
+     * [onResult] gets `null` on success, or a user-friendly error message. An unknown email also
+     * counts as success, so the app doesn't reveal who has an account.
+     */
+    fun sendPasswordReset(email: String, onResult: (error: String?) -> Unit) {
+        isAuthLoading = true
+        auth.sendPasswordResetEmail(email.trim()).addOnCompleteListener { task ->
+            isAuthLoading = false
+            val sent = task.isSuccessful || task.exception is FirebaseAuthInvalidUserException
+            onResult(if (sent) null else authErrorMessage(task.exception))
+        }
+    }
+
     fun logOut() {
         stopListening()
         auth.signOut()
@@ -576,6 +590,14 @@ class AppViewModel : ViewModel() {
         val sent = invitesRef.document(invite.id).set(invite.toFirestore())
             .onFailure("Couldn't send the invitation. Please try again.")
         sync("Invite", sent)
+    }
+
+    /** 25 · Manage invites: withdraws an invite I sent, so it can no longer be accepted. */
+    fun cancelInvite(inviteId: String) {
+        sentInvites.removeAll { it.id == inviteId }
+        val sent = invitesRef.document(inviteId).delete()
+            .onFailure("Couldn't cancel the invitation. It may already have been answered.")
+        sync("Invite cancellation", sent)
     }
 
     // ---------- Invitations I received (04, 10) ----------

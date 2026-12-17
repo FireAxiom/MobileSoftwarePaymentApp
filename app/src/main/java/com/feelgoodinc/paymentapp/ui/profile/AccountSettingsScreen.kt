@@ -60,12 +60,12 @@ fun AccountSettingsScreen(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete account?") },
-            text = { Text("This can't be undone.") },
+            text = { Text("Deleting accounts isn't available in this version yet. You'll be logged out, but your account and data are kept.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
                     onAccountDeleted()
-                }) { Text("Delete") }
+                }) { Text("Log out") }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )
