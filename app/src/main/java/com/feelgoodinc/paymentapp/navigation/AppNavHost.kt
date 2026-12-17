@@ -26,6 +26,8 @@ import com.feelgoodinc.paymentapp.data.AppViewModel
 import com.feelgoodinc.paymentapp.data.watchNetwork
 import com.feelgoodinc.paymentapp.ui.components.BottomBar
 import com.feelgoodinc.paymentapp.ui.components.Tab
+import androidx.compose.ui.platform.LocalContext
+import com.feelgoodinc.paymentapp.data.SettingsStore
 
 /**
  * The whole app shell:
@@ -35,6 +37,9 @@ import com.feelgoodinc.paymentapp.ui.components.Tab
 @Composable
 fun AppNavHost(vm: AppViewModel = viewModel()) {
     val navController = rememberNavController()
+    // Load saved settings on startup (and save changes from now on).
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { vm.useSettingsStore(SettingsStore(context.applicationContext)) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
 
@@ -60,6 +65,8 @@ fun AppNavHost(vm: AppViewModel = viewModel()) {
         vm.feedbackShown()
         snackbarHostState.showSnackbar(message)
     }
+    // Firebase remembers the signed-in user between restarts: skip the login screens if so.
+    val startDestination = remember { if (vm.restoreSession()) Routes.MAIN else Routes.AUTH }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -71,7 +78,7 @@ fun AppNavHost(vm: AppViewModel = viewModel()) {
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = Routes.AUTH,
+            startDestination = startDestination,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             authGraph(navController, vm)

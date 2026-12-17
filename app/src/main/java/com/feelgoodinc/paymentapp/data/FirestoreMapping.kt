@@ -9,12 +9,14 @@ package com.feelgoodinc.paymentapp.data
 const val UNKNOWN_USER = "Unknown member"
 
 /** groups/{groupId}. The id is the document id, so it isn't stored as a field. */
-fun Group.toFirestore(): Map<String, Any> = mapOf(
-    "name" to name,
-    "description" to description,
-    "adminId" to adminId,
-    "memberIds" to memberIds,
-)
+/** groups/{groupId}. The id is the document id, so it isn't stored as a field. */
+fun Group.toFirestore(): Map<String, Any> = buildMap {
+    put("name", name)
+    put("description", description)
+    put("adminId", adminId)
+    put("memberIds", memberIds)
+    imageUri?.let { put("imageUri", it) } // only stored when the group has an image
+}
 
 /** Returns null for a document that lacks a required field, so one bad document can't crash the list. */
 fun groupFromFirestore(id: String, data: Map<String, Any?>?): Group? {
@@ -28,6 +30,7 @@ fun groupFromFirestore(id: String, data: Map<String, Any?>?): Group? {
         description = data["description"] as? String ?: "",
         memberIds = memberIds,
         adminId = adminId,
+        imageUri = data["imageUri"] as? String,
     )
 }
 

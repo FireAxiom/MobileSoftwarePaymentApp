@@ -11,6 +11,7 @@ data class Group(
     val description: String,
     val memberIds: List<String>,
     val adminId: String,
+    val imageUri: String? = null,
 )
 
 data class Expense(
@@ -21,10 +22,12 @@ data class Expense(
     val paidById: String,
     val splitBetween: List<String>, // split equally between these people
     val note: String = "",
-    val hasReceipt: Boolean = false,
+    val receiptUri: String? = null,
     val date: String, // shown as is: "Oct 16, 2026"
     val createdAt: Long = 0L, // epoch millis, for ordering
-)
+) {
+    val hasReceipt: Boolean get() = receiptUri != null
+}
 
 /** A payment that was made outside the app and is only recorded here. */
 data class Payment(

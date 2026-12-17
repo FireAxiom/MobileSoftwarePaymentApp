@@ -30,6 +30,8 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.WriteBatch
 import kotlin.math.abs
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 
 /**
  * The app's single source of data. Screens read the lists below and call the functions to
@@ -38,8 +40,7 @@ import kotlin.math.abs
  * Real backend: Firebase Auth, and in Firestore users/{uid}, groups/{groupId} (with its expenses
  * and payments subcollections) and invites/{groupId}_{email}.
  * users/{uid}/notifications holds each person's feed; the person who acts writes it (no server code).
- * Still in memory (resets on restart): settings and "Sync succeeded" notifications.
- *
+ * Not in Firestore: settings (saved on this device) and "Sync succeeded" notifications (in memory). *
  * Without a logged-in user (previews, unit tests) changes stay local and Firestore isn't touched.
  */
 class AppViewModel : ViewModel() {
@@ -403,8 +404,19 @@ class AppViewModel : ViewModel() {
         }
     }
 
+    /** Saves settings on this device. Set once from AppNavHost; stays null in previews. */
+    private var settingsStore: SettingsStore? = null
+
+    /** Loads the saved settings and saves future changes. */
+    fun useSettingsStore(store: SettingsStore) {
+        if (settingsStore != null) return
+        settingsStore = store
+        viewModelScope.launch { settings = store.load() }
+    }
+
     fun saveSettings(newSettings: Settings) {
         settings = newSettings
+        settingsStore?.let { store -> viewModelScope.launch { store.save(newSettings) } }
         feedback = "Settings saved on this device" // settings aren't stored in Firestore
     }
 
@@ -470,9 +482,9 @@ class AppViewModel : ViewModel() {
     private fun remote(failure: String, write: () -> Task<*>): Task<*>? =
         if (hasSession) write().onFailure(failure) else null
 
-    fun createGroup(name: String, description: String): String {
+    fun createGroup(name: String, description: String, imageUri: String? = null): String {
         val ref = db.collection("groups").document()
-        val group = Group(ref.id, name.trim(), description.trim(), listOf(myId), adminId = myId)
+        val group = Group(ref.id, name.trim(), description.trim(), listOf(myId), adminId = myId, imageUri = imageUri)
         groups.add(group)
         unsentGroupIds += group.id
         val sent = ref.set(group.toFirestore())
@@ -639,10 +651,10 @@ class AppViewModel : ViewModel() {
         paidById: String,
         splitBetween: List<String>,
         note: String,
-        hasReceipt: Boolean,
+        receiptUri: String?,
     ): String {
         val id = newDocId({ expensesRef(groupId) }, "e")
-        val expense = Expense(id, groupId, description, amount, paidById, splitBetween, note, hasReceipt, today(), System.currentTimeMillis())
+        val expense = Expense(id, groupId, description, amount, paidById, splitBetween, note, receiptUri, today(), System.currentTimeMillis())
         expenses.add(expense)
         val sent = remote("Couldn't save the expense. Please try again.") {
             db.batch()
