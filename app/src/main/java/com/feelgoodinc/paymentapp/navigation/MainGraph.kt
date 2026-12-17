@@ -37,6 +37,7 @@ fun NavGraphBuilder.mainGraph(nav: NavController, vm: AppViewModel) {
                 vm = vm,
                 onOpenGroup = { nav.navigate(Routes.group(it)) },
                 onOpenExpense = { nav.navigate(Routes.expense(it)) },
+                onOpenBalances = { nav.navigate(Routes.balances(it)) },
             )
         }
 
@@ -177,7 +178,14 @@ fun NavGraphBuilder.mainGraph(nav: NavController, vm: AppViewModel) {
         }
 
         composable(Routes.ACCOUNT_SETTINGS) {
-            AccountSettingsScreen(vm, onBack = back, onAccountDeleted = { nav.logOut() })
+            AccountSettingsScreen(
+                vm = vm,
+                onBack = back,
+                onAccountDeleted = {
+                    vm.logOut()
+                    nav.logOut()
+                },
+            )
         }
     }
 }

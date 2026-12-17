@@ -6,6 +6,9 @@ package com.feelgoodinc.paymentapp.data
 
 private val EMAIL = Regex("^[^\\s@/]+@[^\\s@/]+\\.[^\\s@/]+$")
 
+/** True if [email] looks like an email address. */
+fun isValidEmail(email: String): Boolean = EMAIL.matches(normalizeEmail(email))
+
 /** Invites are matched on email, so "Maya@Email.com " and "maya@email.com" must be the same. */
 fun normalizeEmail(email: String): String = email.trim().lowercase()
 
@@ -25,7 +28,7 @@ fun inviteEmailError(
 ): String? {
     val normalized = normalizeEmail(email)
     return when {
-        !EMAIL.matches(normalized) -> "Enter a valid email address."
+        !isValidEmail(email) -> "Enter a valid email address."
         normalized == normalizeEmail(myEmail) -> "That's your own email."
         memberEmails.any { normalizeEmail(it) == normalized } -> "Already a member of this group."
         pendingEmails.any { normalizeEmail(it) == normalized } -> "Already invited. Use Resend below."

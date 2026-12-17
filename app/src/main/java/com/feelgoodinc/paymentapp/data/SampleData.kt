@@ -1,6 +1,7 @@
 package com.feelgoodinc.paymentapp.data
 
-import com.feelgoodinc.paymentapp.data.NotificationType.ACTIVITY
+import com.feelgoodinc.paymentapp.data.NotificationType.EXPENSE
+import com.feelgoodinc.paymentapp.data.NotificationType.REMINDER
 
 /** Fake starting data, taken from the examples in the lo-fi wireframes. */
 object SampleData {
@@ -43,10 +44,13 @@ object SampleData {
         Invite("g1_sam.rivera@email.com", "g1", "Cabin weekend", "October trip to the lake", ME, "sam.rivera@email.com", listOf(ME, "maya", "leo")),
     )
 
+    private const val HOUR = 60 * 60 * 1000L
+    private val now = System.currentTimeMillis()
+
     val notifications = listOf(
-        AppNotification("n2", ACTIVITY, "Maya added Cabin booking", "Cabin weekend · $180.00", "3 hours ago", groupId = "g1", expenseId = "e2"),
-        AppNotification("n3", ACTIVITY, "Leo added Fuel", "Cabin weekend · $90.00", "Yesterday", groupId = "g1", expenseId = "e3"),
-        AppNotification("n4", ACTIVITY, "You added Dinner", "Friday dinner · $96.00", "Earlier", groupId = "g2", expenseId = "e4"),
+        AppNotification("n2", EXPENSE, "Maya added Cabin booking", "Cabin weekend · $180.00", now - 3 * HOUR, groupId = "g1", expenseId = "e2"),
+        AppNotification("n3", EXPENSE, "Leo added Fuel", "Cabin weekend · $90.00", now - 26 * HOUR, groupId = "g1", expenseId = "e3"),
+        AppNotification("n5", REMINDER, "Maya reminds you that you owe $70.00", "Cabin weekend", now - 50 * HOUR, groupId = "g1"),
     )
 
     val payments = listOf(

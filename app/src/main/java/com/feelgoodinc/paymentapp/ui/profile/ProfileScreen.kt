@@ -9,6 +9,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -28,6 +32,9 @@ fun ProfileScreen(
     onAccountSettings: () -> Unit,
     onLogOut: () -> Unit,
 ) {
+    // Manage invites is a pop-up, not a navigation destination.
+    var showInvites by rememberSaveable { mutableStateOf(false) }
+
     AppScreen(title = "Profile") {
         Placeholder("Profile photo", 100.dp)
         Text(vm.currentUser.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.align(Alignment.Start))
@@ -42,11 +49,14 @@ fun ProfileScreen(
                 SectionTitle("Your account")
                 ClickableRow("App & notification settings", trailing = "›", onClick = onAppSettings)
                 ClickableRow("Account settings", trailing = "›", onClick = onAccountSettings)
-                // 25 · Manage invites: entry exists, but the model has no destination screen for it yet.
-                ClickableRow("Manage invites", "${vm.sentInvites.size} pending")
+                ClickableRow("Manage invites", "${vm.sentInvites.size} pending", "›") { showInvites = true }
             }
         }
         SecondaryButton("Log out", onClick = onLogOut)
+    }
+
+    if (showInvites) {
+        ManageInvitesSheet(vm, onClose = { showInvites = false })
     }
 }
 

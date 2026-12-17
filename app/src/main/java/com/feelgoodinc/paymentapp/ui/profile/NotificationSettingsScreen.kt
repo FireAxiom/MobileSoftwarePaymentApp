@@ -23,7 +23,7 @@ fun NotificationSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     AppScreen(
         title = "Notification settings",
         onBack = onBack,
-        offline = vm.offlineState("Offline · Preferences pending", "Preferences kept on this device. Will retry when online."),
+        offline = vm.offlineState("Offline · Preferences pending", "Preferences are kept on this device."),
     ) {
         SectionTitle("Delivery")
         SwitchRow("Push notifications", draft.pushNotifications) { draft = draft.copy(pushNotifications = it) }

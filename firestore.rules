@@ -15,9 +15,21 @@ service cloud.firestore {
       return request.auth.token.email.lower();
     }
 
+    function groupData(groupId) {
+      return get(/databases/$(database)/documents/groups/$(groupId)).data;
+    }
+
     function memberOf(groupId) {
-      return signedIn()
-        && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds;
+      return signedIn() && request.auth.uid in groupData(groupId).memberIds;
+    }
+
+    function adminOf(groupId) {
+      return signedIn() && request.auth.uid == groupData(groupId).adminId;
+    }
+
+    // A whole number of cents above zero.
+    function validAmount(amount) {
+      return amount is int && amount > 0;
     }
 
     // True if the write changes no fields other than [keys].
@@ -29,6 +41,20 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn();                // signed-in users can see names
       allow write: if request.auth.uid == uid;  // only you can edit your own profile
+
+      // 04: my notification feed. Only I can read it. There is no server code, so whoever acts
+      // writes the notification, and only about a group both of us are members of.
+      match /notifications/{notificationId} {
+        allow read: if request.auth.uid == uid;
+        allow create: if signedIn()
+          && uid != request.auth.uid
+          && request.resource.data.keys().hasOnly(['type', 'title', 'body', 'createdAt', 'groupId', 'expenseId', 'fromUserId'])
+          && request.resource.data.type in ['EXPENSE', 'PAYMENT', 'REMINDER', 'MEMBER', 'GROUP']
+          && request.resource.data.title is string
+          && request.resource.data.fromUserId == request.auth.uid
+          && memberOf(request.resource.data.groupId)
+          && uid in groupData(request.resource.data.groupId).memberIds;
+      }
     }
 
     // A group, readable and editable only by its members (05, 07, 08, 09).
@@ -70,6 +96,39 @@ service cloud.firestore {
 
       // 09 ADMIN ONLY: delete group.
       allow delete: if isAdmin();
+
+      // 13, 18, 19: any member can add or edit an expense between members of the group.
+      // Deleted only with the group (ADMIN ONLY), there is no single-expense delete in the model.
+      match /expenses/{expenseId} {
+        function validExpense() {
+          let e = request.resource.data;
+          let members = groupData(groupId).memberIds;
+          // hasReceipt is only written by older versions of the app.
+          return e.keys().hasOnly(['description', 'amount', 'paidById', 'splitBetween', 'note', 'receiptUri', 'hasReceipt', 'date', 'createdAt'])
+            && (!('receiptUri' in e) || e.receiptUri is string)
+            && e.description is string && e.description.size() > 0
+            && validAmount(e.amount)
+            && e.paidById in members
+            && e.splitBetween is list && e.splitBetween.size() > 0
+            && members.toSet().hasAll(e.splitBetween);
+        }
+
+        allow read: if memberOf(groupId);
+        allow create, update: if memberOf(groupId) && validExpense();
+        allow delete: if adminOf(groupId);
+      }
+
+      // 21, 22: a member records a payment they made to another member. Payments are never edited.
+      match /payments/{paymentId} {
+        allow read: if memberOf(groupId);
+        allow create: if memberOf(groupId)
+          && request.resource.data.keys().hasOnly(['fromId', 'toId', 'amount', 'date', 'createdAt'])
+          && request.resource.data.fromId == request.auth.uid
+          && request.resource.data.toId in groupData(groupId).memberIds
+          && request.resource.data.toId != request.auth.uid
+          && validAmount(request.resource.data.amount);
+        allow delete: if adminOf(groupId);
+      }
     }
 
     // An email invitation, id "{groupId}_{email}" (12, 04, 10, 25).

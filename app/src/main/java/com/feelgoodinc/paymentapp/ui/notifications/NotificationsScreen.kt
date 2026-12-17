@@ -17,7 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.feelgoodinc.paymentapp.data.AppViewModel
-import com.feelgoodinc.paymentapp.data.NotificationType
+import com.feelgoodinc.paymentapp.data.NotificationTarget
+import com.feelgoodinc.paymentapp.data.targetOf
+import com.feelgoodinc.paymentapp.data.timeAgo
 import com.feelgoodinc.paymentapp.ui.components.AppScreen
 import com.feelgoodinc.paymentapp.ui.components.ClickableRow
 import com.feelgoodinc.paymentapp.ui.components.SecondaryButton
@@ -29,6 +31,7 @@ fun NotificationsScreen(
     vm: AppViewModel,
     onOpenGroup: (groupId: String) -> Unit,
     onOpenExpense: (expenseId: String) -> Unit,
+    onOpenBalances: (groupId: String) -> Unit,
 ) {
     // Which invite pop-up (10) is open. null = none. It's a sheet, not a navigation destination.
     var openInviteId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -37,7 +40,8 @@ fun NotificationsScreen(
         title = "Notifications",
         offline = vm.offlineState(message = "Showing previously synced notifications."),
     ) {
-        if (vm.invites.isEmpty() && vm.notifications.isEmpty()) Text("You're all caught up.")
+        val shown = vm.visibleNotifications()
+        if (vm.invites.isEmpty() && shown.isEmpty()) Text("You're all caught up.")
         // Invitations come straight from Firestore, so they disappear once accepted or declined.
         vm.invites.forEach { invite ->
             OutlinedCard(modifier = Modifier.fillMaxWidth()) {
@@ -48,19 +52,23 @@ fun NotificationsScreen(
                 }
             }
         }
-        vm.notifications.forEach { n ->
-            when (n.type) {
-                NotificationType.ACTIVITY -> ClickableRow(
+        shown.forEach { n ->
+            val time = timeAgo(n.createdAt)
+            val subtitle = if (n.body.isBlank()) time else "${n.body} · $time"
+            when (val target = targetOf(n)) {
+                null -> ClickableRow(title = n.title, subtitle = subtitle)
+                else -> ClickableRow(
                     title = n.title,
-                    subtitle = "${n.body} · ${n.time}",
+                    subtitle = subtitle,
                     trailing = "›",
                     onClick = {
-                        if (n.expenseId != null) onOpenExpense(n.expenseId)
-                        else if (n.groupId != null) onOpenGroup(n.groupId)
+                        when (target) {
+                            is NotificationTarget.Expense -> onOpenExpense(target.expenseId)
+                            is NotificationTarget.Group -> onOpenGroup(target.groupId)
+                            is NotificationTarget.Balances -> onOpenBalances(target.groupId)
+                        }
                     },
                 )
-
-                NotificationType.SYNC -> ClickableRow(title = n.title, subtitle = "${n.body} · ${n.time}")
             }
         }
     }
@@ -79,5 +87,6 @@ fun NotificationsScreenPreview() {
         vm = AppViewModel.preview(),
         onOpenGroup = {},
         onOpenExpense = {},
+        onOpenBalances = {},
     )
 }

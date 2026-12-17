@@ -27,7 +27,11 @@ fun AppViewModel.offlineState(
 ): OfflineState? =
     if (isOnline) null else OfflineState(title, message, lastSynced ?: this.lastSynced, pendingRequests.size)
 
-/** Amber banner shown first in the content, directly below the header (see navigation model). */
+/**
+ * Always shows the network error, when it retries and the last sync; [OfflineState.message] adds
+ * what that means on this screen.
+ * Amber banner shown first in the content, directly below the header (see navigation model).
+ */
 @Composable
 fun OfflineBanner(state: OfflineState, modifier: Modifier = Modifier) {
     Surface(
@@ -38,6 +42,7 @@ fun OfflineBanner(state: OfflineState, modifier: Modifier = Modifier) {
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(state.title, style = MaterialTheme.typography.titleSmall)
+            Text("Network error · Will retry automatically when you're back online", style = MaterialTheme.typography.bodySmall)
             Text("Last synced: ${state.lastSynced}", style = MaterialTheme.typography.bodySmall)
             Text(state.message, style = MaterialTheme.typography.bodySmall)
             if (state.pendingCount > 0) { // NFR-04: requests still waiting to be sent

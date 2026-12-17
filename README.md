@@ -8,17 +8,21 @@
 A clickable version of our lo-fi wireframes (`diagrams/Lof-fi.png`) wired up exactly like
 the UX navigation model (`diagrams/UX navigation model.png`).
 
-It uses **fake data** that lives in memory: nothing is saved, there's no real login and
-no server. Restarting the app resets everything.
+It uses **Firebase**: real login (Firebase Auth), and groups, invites, expenses, payments and
+notifications stored in Cloud Firestore. It also works offline: changes are kept on the device
+and sent when the connection returns (see `diagrams/architecture.md`).
 
 ---
 
 ## How to run
 
-Open the project in Android Studio and press ▶ Run. On the login screen, any email and password works.
+1. Put `google-services.json` in `app/`. It isn't in git; get it from the Firebase console or a group member.
+2. If `firestore.rules` changed, paste it into the Firebase console (Firestore → Rules) and publish.
+3. Open the project in Android Studio, press ▶ Run and sign up with an email and a password of at least 8 characters.
 
-**Try:** Groups → Cabin weekend → View balances → Pay a partial amount.
-**Try offline mode:** Profile → App & notification settings → *Simulate offline mode*.
+**Try:** Create a group → invite a second account by email → add an expense → View balances → Pay a partial amount.
+
+**Try offline mode:** turn off Wi-Fi and mobile data (or use airplane mode), make a change, then reconnect.
 
 ---
 
@@ -54,7 +58,7 @@ Compared to React Native:
 ## Folder guide
 
 ```
-app/src/main/java/com/example/myapplication/
+app/src/main/java/com/feelgoodinc/paymentapp/
 ├─ MainActivity.kt          Starts the app → AppNavHost
 ├─ navigation/
 │   ├─ Routes.kt            All screen names (numbered like the model)
@@ -63,8 +67,14 @@ app/src/main/java/com/example/myapplication/
 │   └─ MainGraph.kt         04–28 – THE place where "button X goes to screen Y"
 ├─ data/
 │   ├─ Models.kt            User, Group, Expense, Payment, …
-│   ├─ SampleData.kt        The fake starting data
-│   ├─ AppViewModel.kt      Fake backend: lists + functions (addExpense, recordPayment…)
+│   ├─ AppViewModel.kt      All data + functions (addExpense, recordPayment…), reads and writes Firestore
+│   ├─ FirestoreMapping.kt  Converts models to and from Firestore documents
+│   ├─ DebtCalculation.kt   Who owes whom
+│   ├─ Invites.kt           Invite helpers (ids, email checks)
+│   ├─ Notifications.kt     Notification helpers
+│   ├─ NetworkMonitor.kt    Watches the device's real connection
+│   ├─ SyncTracker.kt       Counts changes waiting to sync
+│   ├─ SampleData.kt        Example data, for Compose previews only
 │   └─ Format.kt            money(), dates, "You owe…" texts
 └─ ui/
     ├─ components/          Reusable pieces (see below)
@@ -84,7 +94,7 @@ app/src/main/java/com/example/myapplication/
 - **Screens don't navigate by themselves.** A screen only says *"Save was clicked"*
   (`onSaved = ...`). `MainGraph.kt` decides where that goes. To change the flow, edit
   `MainGraph.kt` and leave the screens alone.
-- **Pop-ups aren't screens.** 10 (invite) and 14–17 (amount, payer, split, receipt) are
+- **Pop-ups aren't screens.** 10 (invite), 14–17 (amount, payer, split, receipt) and Manage invites are
   bottom sheets. A variable decides whether they are open, so they have no routes.
 - **"Return → 07" means going back, not forward.** We pop the history back to the
   group (`backToGroup`) so the group screen doesn't get stacked twice.
@@ -101,7 +111,7 @@ app/src/main/java/com/example/myapplication/
 | `AppScreen` | Standard page: top bar → offline banner → scrollable content. Almost every screen uses it. |
 | `BottomBar` + `Tab` | The 3 bottom tabs |
 | `TopBar` | Title, back arrow, optional "Edit"/"Cancel" |
-| `OfflineBanner` | Amber "Offline · Changes pending / Last synced" box |
+| `OfflineBanner` | Amber box: network error, automatic retry, last synced, changes waiting |
 | `OverlaySheet` | Bottom-sheet pop-up used by 10 and 14–17 |
 | `PrimaryButton` / `SecondaryButton` / `DangerButton` | Black / outlined / red buttons |
 | `ClickableRow`, `SwitchRow`, `CheckboxRow`, `LabelValue` | List rows |
@@ -119,16 +129,18 @@ app/src/main/java/com/example/myapplication/
 - "Leave group" blocked while you have a balance.
 - "Settle balances before deleting account".
 - Remind member bell.
-- Simulated offline mode with a sync notification.
-- Real login auth
+- Login and sign-up with Firebase Auth.
+- Forgot password: Firebase emails a reset link.
+- Manage invites: a pop-up on Profile to resend or cancel invites you sent.
+- Groups, email invites, expenses, payments and notifications in Firestore, with security rules.
+- Offline mode: cached data, automatic retry and a "Sync succeeded" notification.
 
 **Not yet (on purpose):**
-- Backend.
-- Saving data between app restarts. (user data is saved)
+- Saving app settings and "Sync succeeded" notifications between app restarts.
+- Push notifications: notifications only show inside the app.
+- A working invitation link (invites are sent by email address, inside the app).
+- Deleting an account: "Delete account" only logs you out. The login, profile and group memberships are kept.
 - Real camera and receipt images.
-- Forgot password and Manage invites. These have no screens in the model.
 - Loading and error states for 05 (last row of the wireframes).
 - Uneven splits.
 
-To connect a real backend later, change the insides of the functions in
-`AppViewModel.kt`. The screens shouldn't need to change.

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 440" width="1240" height="440" font-family="Inter, 'Segoe UI', Arial, sans-serif">
+  <defs>
+    <marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#6f60a8" stroke-width="1.6"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#1f7a4d" stroke-width="1.6"/></marker>
+  </defs>
+  <rect width="1240" height="440" fill="#fff"/>
+  <rect x="190" y="30" width="745" height="380" rx="8" fill="#f7f6fb" stroke="#dedbea"/>
+  <text x="210" y="58" font-size="14" font-weight="600" fill="#6b6780">Android app</text>
+
+  <g fill="#ece8f8" stroke="#b9b0dc">
+    <rect x="20" y="190" width="110" height="60" rx="6"/>
+    <rect x="220" y="190" width="160" height="60" rx="6"/>
+    <rect x="450" y="190" width="180" height="60" rx="6"/>
+    <rect x="450" y="70" width="180" height="56" rx="6"/>
+    <rect x="450" y="320" width="180" height="56" rx="6"/>
+    <rect x="730" y="320" width="180" height="56" rx="6"/>
+    <path d="M730 180 V260 A90 10 0 0 0 910 260 V180"/>
+    <ellipse cx="820" cy="180" rx="90" ry="10"/>
+    <path d="M220 320 V368 A80 10 0 0 0 380 368 V320"/>
+    <ellipse cx="300" cy="320" rx="80" ry="10"/>
+    <path d="M1060 180 V260 A80 10 0 0 0 1220 260 V180"/>
+    <ellipse cx="1140" cy="180" rx="80" ry="10"/>
+  </g>
+  <g font-size="16" font-weight="600" fill="#37305c" text-anchor="middle">
+    <text x="75" y="226">User</text>
+    <text x="300" y="226">Compose UI</text>
+    <text x="540" y="226">AppViewModel</text>
+    <text x="540" y="104">NetworkMonitor</text>
+    <text x="300" y="350">DataStore</text>
+    <text x="540" y="354">SyncTracker</text>
+    <text x="820" y="354">Notifications</text>
+    <text x="820" y="220">Firestore SDK</text>
+    <text x="1140" y="231">Cloud Firestore</text>
+  </g>
+  <text x="820" y="243" font-size="13" fill="#5d5780" text-anchor="middle">local data + queue</text>
+  <text x="300" y="369" font-size="13" fill="#5d5780" text-anchor="middle">settings</text>
+
+  <g fill="none" stroke="#6f60a8" stroke-width="1.5">
+    <path d="M130 220 H218" marker-end="url(#p)"/>
+    <path d="M382 220 H448" marker-start="url(#p)" marker-end="url(#p)"/>
+    <path d="M632 220 H728" marker-start="url(#p)" marker-end="url(#p)"/>
+    <path d="M540 126 V188" marker-end="url(#p)"/>
+    <path d="M480 250 V285 H300 V308" marker-start="url(#p)" marker-end="url(#p)"/>
+    <path d="M540 250 V318" marker-end="url(#p)"/>
+    <path d="M910 208 H1058" marker-end="url(#p)"/>
+  </g>
+  <g fill="none" stroke="#1f7a4d" stroke-width="1.5">
+    <path d="M1060 236 H912" marker-end="url(#g)"/>
+    <path d="M630 348 H728" marker-end="url(#g)"/>
+  </g>
+  <g font-size="13" fill="#5d5780">
+    <text x="160" y="211" text-anchor="middle">save</text>
+    <text x="680" y="211" text-anchor="middle">read / write</text>
+    <text x="552" y="162">online / offline</text>
+    <text x="552" y="289">unconfirmed changes</text>
+    <text x="390" y="277" text-anchor="middle">load / save</text>
+    <text x="998" y="199" text-anchor="middle">send / retry</text>
+  </g>
+  <g font-size="13" fill="#1f7a4d" text-anchor="middle">
+    <text x="998" y="255">confirmed</text>
+    <text x="680" y="339">synced</text>
+  </g>
+</svg>
