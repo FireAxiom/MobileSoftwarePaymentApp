@@ -47,14 +47,15 @@ service cloud.firestore {
 
       // 08: the creator becomes admin and the only member.
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['name', 'description', 'adminId', 'memberIds'])
+        && request.resource.data.keys().hasOnly(['name', 'description', 'adminId', 'memberIds', 'imageUri'])
+        && (!('imageUri' in request.resource.data) || request.resource.data.imageUri is string)
         && request.resource.data.adminId == request.auth.uid
         && request.resource.data.memberIds == [request.auth.uid]
         && validName();
 
       allow update: if
         // 09: any member can rename the group or change its description.
-        (isMember() && onlyChanges(['name', 'description']) && validName())
+           (isMember() && onlyChanges(['name', 'description', 'imageUri']) && validName())
         // 09 ADMIN ONLY: remove other members; the admin always stays in the group.
         || (isAdmin() && onlyChanges(['memberIds'])
             && request.auth.uid in request.resource.data.memberIds

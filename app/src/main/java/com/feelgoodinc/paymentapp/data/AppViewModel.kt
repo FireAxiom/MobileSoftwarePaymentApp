@@ -306,9 +306,9 @@ class AppViewModel : ViewModel() {
 
     private fun Task<*>.onFailure(message: String) = addOnFailureListener { feedback = message }
 
-    fun createGroup(name: String, description: String): String {
+    fun createGroup(name: String, description: String, imageUri: String? = null): String {
         val ref = db.collection("groups").document()
-        val group = Group(ref.id, name.trim(), description.trim(), listOf(myId), adminId = myId)
+        val group = Group(ref.id, name.trim(), description.trim(), listOf(myId), adminId = myId, imageUri = imageUri)
         groups.add(group)
         ref.set(group.toFirestore()).onFailure("Couldn't create the group. Please try again.")
         sync("New group")
@@ -433,10 +433,10 @@ class AppViewModel : ViewModel() {
         paidById: String,
         splitBetween: List<String>,
         note: String,
-        hasReceipt: Boolean,
+        receiptUri: String?,
     ): String {
         val id = newId("e")
-        expenses.add(Expense(id, groupId, description, amount, paidById, splitBetween, note, hasReceipt, today()))
+        expenses.add(Expense(id, groupId, description, amount, paidById, splitBetween, note, receiptUri, today()))
         sync("Expense")
         return id
     }

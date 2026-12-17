@@ -25,6 +25,11 @@ import com.feelgoodinc.paymentapp.ui.components.SecondaryButton
 import com.feelgoodinc.paymentapp.ui.components.SectionTitle
 import com.feelgoodinc.paymentapp.ui.components.offlineState
 import com.feelgoodinc.paymentapp.ui.theme.balanceColor
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 
 /** 07 Individual group – the shared group destination. */
 @Composable
@@ -52,7 +57,20 @@ fun GroupScreen(
         offline = vm.offlineState(message = "Showing previously synced group data."),
         bottomContent = { PrimaryButton("+ Add expense", onClick = onAddExpense) },
     ) {
-        Placeholder("Group cover", 100.dp)
+        val cover = group.imageUri
+        if (cover != null) {
+            AsyncImage(
+                model = cover,
+                contentDescription = "Group cover",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(100.dp)
+                    .clip(RoundedCornerShape(12.dp)),
+            )
+        } else {
+            Placeholder("Group cover", 100.dp)
+        }
         Text("${group.memberIds.size} members · ${group.memberIds.joinToString { vm.firstName(it) }}")
         if (group.description.isNotBlank()) Text(group.description, style = MaterialTheme.typography.bodySmall)
 

@@ -30,8 +30,15 @@ import com.feelgoodinc.paymentapp.ui.components.OverlaySheet
 import com.feelgoodinc.paymentapp.ui.components.Placeholder
 import com.feelgoodinc.paymentapp.ui.components.PrimaryButton
 import com.feelgoodinc.paymentapp.ui.components.SecondaryButton
-import java.util.Locale
-
+import com.feelgoodinc.paymentapp.ui.components.rememberPickPhoto
+import com.feelgoodinc.paymentapp.ui.components.rememberTakePhoto
+import android.net.Uri
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 private const val BACKSPACE = "⌫"
 private val KEYPAD = listOf(
     listOf("1", "2", "3"),
@@ -150,17 +157,31 @@ fun SplitOverlay(
     }
 }
 
-/** 17 Optional receipt overlay. Camera/library are faked – they just mark a receipt as attached. */
+/** 17 Optional receipt overlay – take a photo or pick one from the library. */
 @Composable
-fun ReceiptOverlay(hasReceipt: Boolean, onDone: (Boolean) -> Unit, onDismiss: () -> Unit) {
-    var attached by remember { mutableStateOf(hasReceipt) }
+fun ReceiptOverlay(receiptUri: String?, onDone: (String?) -> Unit, onDismiss: () -> Unit) {
+    var uri by rememberSaveable { mutableStateOf(receiptUri?.let(Uri::parse)) }
+    val takePhoto = rememberTakePhoto { uri = it }
+    val pickPhoto = rememberPickPhoto { uri = it }
 
     OverlaySheet("Add a receipt (optional)", onDismiss) {
-        Placeholder("Receipt preview", 160.dp)
-        if (attached) Text("receipt.jpg · Ready to attach", style = MaterialTheme.typography.bodySmall)
-        SecondaryButton("Take photo") { attached = true }
-        SecondaryButton("Choose from library") { attached = true }
-        PrimaryButton("Attach receipt", enabled = attached) { onDone(true) }
-        SecondaryButton("Skip — continue without receipt") { onDone(false) }
+        if (uri != null) {
+            AsyncImage(
+                model = uri,
+                contentDescription = "Receipt",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(160.dp)
+                    .clip(RoundedCornerShape(12.dp)),
+            )
+            Text("Receipt ready to attach", style = MaterialTheme.typography.bodySmall)
+        } else {
+            Placeholder("Receipt preview", 160.dp)
+        }
+        SecondaryButton("Take photo") { takePhoto() }
+        SecondaryButton("Choose from library") { pickPhoto() }
+        PrimaryButton("Attach receipt", enabled = uri != null) { onDone(uri.toString()) }
+        SecondaryButton("Skip — continue without receipt") { onDone(null) }
     }
 }
